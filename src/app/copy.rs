@@ -17,7 +17,7 @@ pub fn execute(
     snippet: &str,
     catalog: &dyn SnippetCatalog,
     clipboard: &dyn Clipboard,
-    workspace_files: Option<&dyn WorkspaceFileReader>,
+    workspace_files: &dyn WorkspaceFileReader,
 ) -> Result<CopyOutcome, AppError> {
     let snippet_entry = catalog.resolve_snippet(snippet)?;
     let raw = fs::read_to_string(&snippet_entry.absolute_path)?;
@@ -34,12 +34,8 @@ pub fn execute(
 
 fn expand_placeholders<'a>(
     content: &'a str,
-    workspace_files: Option<&dyn WorkspaceFileReader>,
+    workspace_files: &dyn WorkspaceFileReader,
 ) -> Cow<'a, str> {
-    let Some(store) = workspace_files else {
-        return Cow::Borrowed(content);
-    };
-
     if !content.contains("{{") {
         return Cow::Borrowed(content);
     }
@@ -55,7 +51,7 @@ fn expand_placeholders<'a>(
 
     for part in parts {
         if let Some((token, rest)) = part.split_once("}}") {
-            output.push_str(&render_placeholder(token, store));
+            output.push_str(&render_placeholder(token, workspace_files));
             output.push_str(rest);
         } else {
             output.push_str("{{");
@@ -117,7 +113,7 @@ mod tests {
         let workspace_files = InMemoryWorkspaceFileReader::default();
         workspace_files.set_file(".mx/info.md", "expanded");
 
-        let outcome = execute("wc", &catalog, &clipboard, Some(&workspace_files))
+        let outcome = execute("wc", &catalog, &clipboard, &workspace_files)
             .expect("copy command should succeed");
 
         assert_eq!(outcome.snippet, "wc");
@@ -127,21 +123,12 @@ mod tests {
     }
 
     #[test]
-    fn execute_preserves_placeholders_without_workspace_store() {
-        let (catalog, _dir, _) = build_catalog_with_snippet("{{.mx/info.md}}");
-        let clipboard = InMemoryClipboard::default();
-
-        execute("wc", &catalog, &clipboard, None).expect("copy command should succeed");
-        assert_eq!(clipboard.contents(), "{{.mx/info.md}}");
-    }
-
-    #[test]
     fn execute_surfaces_missing_snippet_errors() {
         let catalog = InMemoryCatalog::new(Vec::new());
         let clipboard = InMemoryClipboard::default();
         let workspace_files = InMemoryWorkspaceFileReader::default();
 
-        let error = execute("unknown", &catalog, &clipboard, Some(&workspace_files))
+        let error = execute("unknown", &catalog, &clipboard, &workspace_files)
             .expect_err("missing snippet should fail");
         assert!(matches!(error, AppError::NotFound(crate::error::NotFoundError::Snippet(_))));
     }
@@ -152,7 +139,7 @@ mod tests {
         let clipboard = InMemoryClipboard::default();
         let workspace_files = InMemoryWorkspaceFileReader::default();
 
-        execute("wc", &catalog, &clipboard, Some(&workspace_files))
+        execute("wc", &catalog, &clipboard, &workspace_files)
             .expect("copy command should succeed with placeholder marker");
         assert!(clipboard.contents().contains("[mx error:"));
     }
@@ -164,8 +151,7 @@ mod tests {
         let workspace_files = InMemoryWorkspaceFileReader::default();
         workspace_files.set_file(".mx/info.md", "expanded");
 
-        execute("wc", &catalog, &clipboard, Some(&workspace_files))
-            .expect("copy command should succeed");
+        execute("wc", &catalog, &clipboard, &workspace_files).expect("copy command should succeed");
         assert_eq!(clipboard.contents(), "prefix {{.mx/info.md");
     }
 
@@ -174,8 +160,9 @@ mod tests {
         let (catalog, _dir, _) =
             build_catalog_with_snippet("---\ntitle: My Snippet\n---\nbody only\n");
         let clipboard = InMemoryClipboard::default();
+        let workspace_files = InMemoryWorkspaceFileReader::default();
 
-        execute("wc", &catalog, &clipboard, None).expect("copy should succeed");
+        execute("wc", &catalog, &clipboard, &workspace_files).expect("copy should succeed");
         assert_eq!(clipboard.contents(), "body only\n");
     }
 
@@ -187,7 +174,7 @@ mod tests {
         let workspace_files = InMemoryWorkspaceFileReader::default();
         workspace_files.set_file(".mx/info.md", "injected");
 
-        execute("wc", &catalog, &clipboard, Some(&workspace_files)).expect("copy should succeed");
+        execute("wc", &catalog, &clipboard, &workspace_files).expect("copy should succeed");
         assert_eq!(clipboard.contents(), "header injected");
     }
 
@@ -195,8 +182,9 @@ mod tests {
     fn execute_unaffected_when_no_frontmatter() {
         let (catalog, _dir, _) = build_catalog_with_snippet("plain body\n");
         let clipboard = InMemoryClipboard::default();
+        let workspace_files = InMemoryWorkspaceFileReader::default();
 
-        execute("wc", &catalog, &clipboard, None).expect("copy should succeed");
+        execute("wc", &catalog, &clipboard, &workspace_files).expect("copy should succeed");
         assert_eq!(clipboard.contents(), "plain body\n");
     }
 }

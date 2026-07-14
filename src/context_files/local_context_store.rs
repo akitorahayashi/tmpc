@@ -1,11 +1,11 @@
-use crate::context_files::{ContextFileStore, ContextWriteStatus};
-use crate::error::{AppError, NotFoundError, PathTraversalError};
+use crate::context_files::{ContextFileStore, ContextWriteOutcome};
+use crate::error::{AppError, NotFoundError};
 use crate::project_fs::SafePath;
 use std::ffi::OsStr;
 use std::fs;
 use std::fs::OpenOptions;
 use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 const GITIGNORE_FILE: &str = ".gitignore";
 
@@ -25,51 +25,66 @@ impl LocalContextFileStore {
 }
 
 impl ContextFileStore for LocalContextFileStore {
-    fn prepare_context_file(
+    fn context_file_exists(&self, relative_path: &SafePath) -> Result<bool, AppError> {
+        Ok(self.mx_dir().join(relative_path).exists())
+    }
+
+    fn write_context_file(
         &self,
         relative_path: &SafePath,
+        contents: &str,
         force: bool,
-    ) -> Result<ContextWriteStatus, AppError> {
+    ) -> Result<ContextWriteOutcome, AppError> {
         let mx_dir = self.mx_dir();
+        // `relative_path` is a `SafePath`, so joining it under `.mx/` cannot escape
+        // the directory; the boundary is enforced by construction, not by a runtime
+        // `starts_with` check.
+        let target_path = mx_dir.join(relative_path);
+
+        // Skip early when the file exists and no overwrite was requested: no
+        // directory or `.gitignore` seeding, no write.
+        if !force && target_path.exists() {
+            return Ok(ContextWriteOutcome {
+                path: target_path,
+                existed: true,
+                overwritten: false,
+            });
+        }
+
         if !mx_dir.exists() {
             fs::create_dir(&mx_dir)?;
         }
-
         let gitignore = mx_dir.join(GITIGNORE_FILE);
         if !gitignore.exists() {
             let mut file = OpenOptions::new().write(true).create_new(true).open(&gitignore)?;
             writeln!(file, "*")?;
         }
-
-        let target_path = mx_dir.join(relative_path);
         if let Some(parent) = target_path.parent() {
             if !parent.exists() {
                 fs::create_dir_all(parent)?;
             }
         }
 
-        let (existed, overwritten) = if force {
-            let exists = target_path.exists();
-            (exists, exists)
+        if force {
+            let existed = target_path.exists();
+            fs::write(&target_path, contents)?;
+            Ok(ContextWriteOutcome { path: target_path, existed, overwritten: existed })
         } else {
             match OpenOptions::new().write(true).create_new(true).open(&target_path) {
-                Ok(_) => (false, false),
-                Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => (true, false),
-                Err(err) => return Err(err.into()),
+                Ok(mut file) => {
+                    file.write_all(contents.as_bytes())?;
+                    Ok(ContextWriteOutcome {
+                        path: target_path,
+                        existed: false,
+                        overwritten: false,
+                    })
+                }
+                Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => {
+                    Ok(ContextWriteOutcome { path: target_path, existed: true, overwritten: false })
+                }
+                Err(err) => Err(err.into()),
             }
-        };
-
-        Ok(ContextWriteStatus { path: target_path, existed, overwritten })
-    }
-
-    fn write_context_contents(&self, absolute_path: &Path, contents: &str) -> Result<(), AppError> {
-        if !absolute_path.starts_with(self.mx_dir()) {
-            return Err(AppError::PathTraversal(PathTraversalError::Detected(
-                "Invalid path. Cannot create files outside of .mx directory.".to_string(),
-            )));
         }
-        fs::write(absolute_path, contents)?;
-        Ok(())
     }
 
     fn read_context_contents(&self, relative_path: &SafePath) -> Result<String, AppError> {
@@ -78,13 +93,13 @@ impl ContextFileStore for LocalContextFileStore {
         if !full_path.is_file() {
             if full_path.exists() {
                 return Err(AppError::NotFound(NotFoundError::ContextFile(format!(
-                    "⚠️ Path is not a file: {}",
+                    "Path is not a file: {}",
                     relative_path.display()
                 ))));
             }
 
             return Err(AppError::NotFound(NotFoundError::ContextFile(format!(
-                "⚠️ Context file not found: {}",
+                "Context file not found: {}",
                 relative_path.display()
             ))));
         }
@@ -142,8 +157,8 @@ impl ContextFileStore for LocalContextFileStore {
             return Ok(target_path);
         }
 
-        Err(AppError::NotFound(crate::error::NotFoundError::File(format!(
-            "File not found: {}",
+        Err(AppError::NotFound(NotFoundError::ContextFile(format!(
+            "Context file not found: {}",
             target_path.display()
         ))))
     }
@@ -155,32 +170,72 @@ mod tests {
     use std::path::Path;
     use tempfile::tempdir;
 
-    #[test]
-    fn force_prepare_does_not_truncate_existing_file() {
-        let workspace = tempdir().unwrap();
-        let mx_dir = workspace.path().join(".mx");
-        fs::create_dir_all(&mx_dir).unwrap();
-        let target = mx_dir.join("tasks.md");
-        fs::write(&target, "original").unwrap();
-
-        let store = LocalContextFileStore::new(workspace.path().to_path_buf());
-        let status = store
-            .prepare_context_file(&SafePath::try_from_path(Path::new("tasks.md")).unwrap(), true)
-            .unwrap();
-
-        assert!(status.existed);
-        assert!(status.overwritten);
-        assert_eq!(fs::read_to_string(&target).unwrap(), "original");
+    fn safe(path: &str) -> SafePath {
+        SafePath::try_from_path(Path::new(path)).unwrap()
     }
 
     #[test]
-    fn adapter_rejects_writes_outside_mx() {
+    fn write_context_file_creates_new_file_and_seeds_gitignore() {
         let workspace = tempdir().unwrap();
         let store = LocalContextFileStore::new(workspace.path().to_path_buf());
-        let outside = workspace.path().join("outside.md");
 
-        let result = store.write_context_contents(&outside, "content");
-        assert!(matches!(result, Err(AppError::PathTraversal(PathTraversalError::Detected(_)))));
+        let outcome = store.write_context_file(&safe("tasks.md"), "body", false).unwrap();
+
+        assert!(!outcome.existed);
+        assert!(!outcome.overwritten);
+        assert_eq!(fs::read_to_string(&outcome.path).unwrap(), "body");
+        let gitignore = workspace.path().join(".mx").join(".gitignore");
+        assert_eq!(fs::read_to_string(gitignore).unwrap(), "*\n");
+    }
+
+    #[test]
+    fn write_context_file_skips_existing_without_force() {
+        let workspace = tempdir().unwrap();
+        let store = LocalContextFileStore::new(workspace.path().to_path_buf());
+        store.write_context_file(&safe("tasks.md"), "original", false).unwrap();
+
+        let outcome = store.write_context_file(&safe("tasks.md"), "updated", false).unwrap();
+
+        assert!(outcome.existed);
+        assert!(!outcome.overwritten);
+        assert_eq!(fs::read_to_string(&outcome.path).unwrap(), "original");
+    }
+
+    #[test]
+    fn write_context_file_overwrites_with_force() {
+        let workspace = tempdir().unwrap();
+        let store = LocalContextFileStore::new(workspace.path().to_path_buf());
+        store.write_context_file(&safe("tasks.md"), "original", false).unwrap();
+
+        let outcome = store.write_context_file(&safe("tasks.md"), "updated", true).unwrap();
+
+        assert!(outcome.existed);
+        assert!(outcome.overwritten);
+        assert_eq!(fs::read_to_string(&outcome.path).unwrap(), "updated");
+    }
+
+    #[test]
+    fn context_file_exists_reflects_writes() {
+        let workspace = tempdir().unwrap();
+        let store = LocalContextFileStore::new(workspace.path().to_path_buf());
+
+        assert!(!store.context_file_exists(&safe("tasks.md")).unwrap());
+        store.write_context_file(&safe("tasks.md"), "body", false).unwrap();
+        assert!(store.context_file_exists(&safe("tasks.md")).unwrap());
+    }
+
+    #[test]
+    fn remove_context_file_reports_missing_as_context_file_not_found() {
+        let workspace = tempdir().unwrap();
+        let store = LocalContextFileStore::new(workspace.path().to_path_buf());
+
+        let result = store.remove_context_file(&safe("tasks.md"));
+
+        assert!(matches!(
+            result,
+            Err(AppError::NotFound(NotFoundError::ContextFile(ref msg)))
+                if msg.contains("Context file not found")
+        ));
     }
 
     #[test]

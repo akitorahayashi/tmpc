@@ -20,17 +20,19 @@ pub fn execute(
 ) -> Result<TouchOutcome, AppError> {
     let relative_path = resolve_validated_context_path(key)?;
 
-    let status = store.prepare_context_file(&relative_path, force)?;
-    if status.should_write() {
-        let content = clipboard.paste()?;
-        store.write_context_contents(&status.path, &content)?;
-    }
+    // Read the clipboard only when a write will actually happen. This keeps a
+    // skipped "already exists" touch independent of the clipboard, and ensures a
+    // paste failure leaves no file behind (the file is created inside the store's
+    // write path, which is never reached when the paste fails).
+    let will_write = force || !store.context_file_exists(&relative_path)?;
+    let contents = if will_write { clipboard.paste()? } else { String::new() };
+    let outcome = store.write_context_file(&relative_path, &contents, force)?;
 
     Ok(TouchOutcome {
         key: key.to_string(),
-        path: status.path,
-        existed: status.existed,
-        overwritten: status.overwritten,
+        path: outcome.path,
+        existed: outcome.existed,
+        overwritten: outcome.overwritten,
     })
 }
 
@@ -38,9 +40,22 @@ pub fn execute(
 mod tests {
     use super::*;
     use crate::clipboard::InMemoryClipboard;
-    use crate::context_files::resolve_context_path;
     use crate::context_files::ContextFileStore;
     use crate::context_files::InMemoryContextStore;
+
+    struct FailingClipboard;
+
+    impl Clipboard for FailingClipboard {
+        fn copy(&self, _text: &str) -> Result<(), AppError> {
+            Ok(())
+        }
+
+        fn paste(&self) -> Result<String, AppError> {
+            Err(AppError::ClipboardError(crate::error::ClipboardError::Other(
+                "paste failed".to_string(),
+            )))
+        }
+    }
 
     #[test]
     fn execute_creates_context_file_with_clipboard_content() {
@@ -54,11 +69,8 @@ mod tests {
         assert!(!outcome.overwritten);
         assert!(outcome.path.ends_with(".mx/tasks.md"));
 
-        let content = store
-            .read_context_contents(
-                &crate::project_fs::SafePath::try_from_path(&resolve_context_path("tk")).unwrap(),
-            )
-            .unwrap();
+        let content =
+            store.read_context_contents(&resolve_validated_context_path("tk").unwrap()).unwrap();
         assert_eq!(content, "fresh content");
     }
 
@@ -74,12 +86,7 @@ mod tests {
         assert!(skipped.existed);
         assert!(!skipped.overwritten);
         assert_eq!(
-            store
-                .read_context_contents(
-                    &crate::project_fs::SafePath::try_from_path(&resolve_context_path("tk"))
-                        .unwrap()
-                )
-                .unwrap(),
+            store.read_context_contents(&resolve_validated_context_path("tk").unwrap()).unwrap(),
             "initial"
         );
 
@@ -87,13 +94,20 @@ mod tests {
         assert!(forced.existed);
         assert!(forced.overwritten);
         assert_eq!(
-            store
-                .read_context_contents(
-                    &crate::project_fs::SafePath::try_from_path(&resolve_context_path("tk"))
-                        .unwrap()
-                )
-                .unwrap(),
+            store.read_context_contents(&resolve_validated_context_path("tk").unwrap()).unwrap(),
             "updated"
         );
+    }
+
+    #[test]
+    fn execute_leaves_no_file_when_paste_fails() {
+        let store = InMemoryContextStore::default();
+        let clipboard = FailingClipboard;
+
+        let result = execute("tk", false, &store, &clipboard);
+        assert!(result.is_err());
+
+        let relative_path = resolve_validated_context_path("tk").unwrap();
+        assert!(!store.context_file_exists(&relative_path).unwrap());
     }
 }

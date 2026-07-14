@@ -37,3 +37,25 @@ fn touch_force_overwrites() {
 
     ctx.cli().args(["cat", "tk"]).assert().success().stdout(predicate::eq("new clipboard content"));
 }
+
+#[test]
+fn touch_paste_failure_leaves_no_file_and_retry_succeeds() {
+    let ctx = TestContext::new();
+    // A clipboard whose paste command cannot run, so `touch` fails while pasting.
+    ctx.set_env("MX_COPY_CMD", "mx_missing_clipboard_cmd_9z7q");
+    ctx.set_env("MX_PASTE_CMD", "mx_missing_clipboard_cmd_9z7q");
+
+    ctx.cli().args(["touch", "tk"]).assert().failure();
+    assert!(!ctx.work_dir().join(".mx/tasks.md").exists());
+
+    // A working clipboard takes precedence (MX_CLIPBOARD_FILE is resolved first),
+    // and the retry creates the file rather than reporting it as already existing.
+    ctx.setup_clipboard("recovered content");
+    ctx.cli()
+        .args(["touch", "tk"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("✅ Context file created"));
+
+    ctx.cli().args(["cat", "tk"]).assert().success().stdout(predicate::eq("recovered content"));
+}

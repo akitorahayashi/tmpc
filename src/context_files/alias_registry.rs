@@ -7,8 +7,6 @@ pub fn resolve_alias(key: &str) -> Option<&'static str> {
         "rq" => Some("requirements.md"),
         "rv" => Some("review.md"),
         "df" => Some("diff.md"),
-        "pdt" => Some("pending/tasks.md"),
-        "pdr" => Some("pending/requirements.md"),
         "wn" => Some("warnings.md"),
         "er" => Some("error.md"),
         "if" => Some("info.md"),

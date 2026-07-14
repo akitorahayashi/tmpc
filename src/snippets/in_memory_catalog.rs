@@ -15,28 +15,45 @@ impl SnippetCatalog for InMemoryCatalog {
     fn enumerate_snippets(&self) -> Result<Vec<SnippetEntry>, AppError> {
         Ok(self.entries.clone())
     }
+}
 
-    fn resolve_snippet(&self, raw_query: &str) -> Result<SnippetEntry, AppError> {
-        let exact = self.entries.iter().find(|entry| entry.relative_path == raw_query);
-        if let Some(found) = exact {
-            return Ok(found.clone());
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn entry(key: &str, relative_path: &str) -> SnippetEntry {
+        SnippetEntry {
+            key: key.to_string(),
+            relative_path: relative_path.to_string(),
+            absolute_path: std::path::PathBuf::from(format!("/tmp/{relative_path}.md")),
         }
+    }
 
-        let key_match: Vec<&SnippetEntry> =
-            self.entries.iter().filter(|entry| entry.key == raw_query).collect();
+    #[test]
+    fn resolve_snippet_normalizes_query_and_matches_by_key() {
+        let catalog = InMemoryCatalog::new(vec![entry("wc", "w/wc")]);
 
-        if key_match.len() == 1 {
-            return Ok(key_match[0].clone());
-        }
+        // The default resolution normalizes `commands/…​.md` queries, matching the
+        // filesystem catalog rather than the old raw-string lookup.
+        assert_eq!(catalog.resolve_snippet("commands/w/wc.md").unwrap().relative_path, "w/wc");
+        assert_eq!(catalog.resolve_snippet("w/wc").unwrap().relative_path, "w/wc");
+        assert_eq!(catalog.resolve_snippet("wc").unwrap().relative_path, "w/wc");
+    }
 
-        if key_match.len() > 1 {
-            return Err(AppError::ConfigError(crate::error::ConfigError::Other(format!(
-                "Multiple snippets share the name '{raw_query}'",
-            ))));
-        }
+    #[test]
+    fn resolve_snippet_reports_duplicate_keys() {
+        let catalog = InMemoryCatalog::new(vec![entry("wc", "a/wc"), entry("wc", "b/wc")]);
+        let error = catalog.resolve_snippet("wc").unwrap_err();
+        assert!(matches!(
+            error,
+            AppError::ConfigError(crate::error::ConfigError::DuplicateSnippet(_))
+        ));
+    }
 
-        Err(AppError::NotFound(crate::error::NotFoundError::Snippet(format!(
-            "No snippet named '{raw_query}'"
-        ))))
+    #[test]
+    fn resolve_snippet_reports_missing() {
+        let catalog = InMemoryCatalog::new(Vec::new());
+        let error = catalog.resolve_snippet("nope").unwrap_err();
+        assert!(matches!(error, AppError::NotFound(crate::error::NotFoundError::Snippet(_))));
     }
 }

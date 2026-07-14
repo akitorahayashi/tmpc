@@ -1,7 +1,5 @@
-use crate::error::{AppError, ConfigError, NotFoundError};
-use crate::snippets::{
-    candidate_key, normalize_query, path_to_string, SnippetCatalog, SnippetEntry,
-};
+use crate::error::{AppError, ConfigError};
+use crate::snippets::{path_to_string, SnippetCatalog, SnippetEntry};
 use std::env;
 use std::path::{Path, PathBuf};
 use walkdir::WalkDir;
@@ -14,11 +12,7 @@ pub struct FilesystemSnippetCatalog {
 impl FilesystemSnippetCatalog {
     pub fn from_env() -> Result<Self, AppError> {
         if let Ok(custom) = env::var("MX_COMMANDS_ROOT") {
-            let custom_path = PathBuf::from(custom);
-            let legacy_commands_root = custom_path.join("commands");
-            let commands_root =
-                if legacy_commands_root.is_dir() { legacy_commands_root } else { custom_path };
-            return Ok(Self { commands_root });
+            return Ok(Self { commands_root: PathBuf::from(custom) });
         }
 
         let home = env::var("HOME")
@@ -33,10 +27,6 @@ impl FilesystemSnippetCatalog {
 
     pub fn commands_root(&self) -> &Path {
         &self.commands_root
-    }
-
-    fn join_paths(snippets: &[SnippetEntry]) -> String {
-        snippets.iter().map(|snippet| snippet.relative_path.clone()).collect::<Vec<_>>().join(", ")
     }
 }
 
@@ -76,50 +66,6 @@ impl SnippetCatalog for FilesystemSnippetCatalog {
 
         files.sort_by(|a, b| a.relative_path.cmp(&b.relative_path));
         Ok(files)
-    }
-
-    fn resolve_snippet(&self, raw_query: &str) -> Result<SnippetEntry, AppError> {
-        let normalized = normalize_query(raw_query)?;
-        let normalized_str = normalized.to_string();
-        let query_key = candidate_key(&normalized_str);
-
-        let mut exact_matches = Vec::new();
-        let mut key_matches = Vec::new();
-
-        for snippet in self.enumerate_snippets()? {
-            if snippet.relative_path == normalized_str {
-                exact_matches.push(snippet);
-            } else if snippet.key == normalized_str || snippet.key == query_key {
-                key_matches.push(snippet);
-            }
-        }
-
-        if exact_matches.len() == 1 {
-            return Ok(exact_matches.remove(0));
-        }
-
-        if exact_matches.len() > 1 {
-            return Err(AppError::ConfigError(ConfigError::DuplicateSnippet(format!(
-                "Multiple snippets match '{raw_query}': {}",
-                Self::join_paths(&exact_matches)
-            ))));
-        }
-
-        if key_matches.is_empty() {
-            return Err(AppError::NotFound(NotFoundError::Snippet(format!(
-                "No snippet named '{raw_query}' under {}",
-                self.commands_root.display()
-            ))));
-        }
-
-        if key_matches.len() > 1 {
-            return Err(AppError::ConfigError(ConfigError::DuplicateSnippet(format!(
-                "Multiple snippets share the name '{raw_query}': {}",
-                Self::join_paths(&key_matches)
-            ))));
-        }
-
-        Ok(key_matches.remove(0))
     }
 }
 
@@ -184,21 +130,6 @@ mod tests {
         fs::write(commands_dir.join("w/wc.md"), "content").unwrap();
 
         let _env_guard = EnvGuard::set("MX_COMMANDS_ROOT", &commands_dir);
-        let result = FilesystemSnippetCatalog::from_env().unwrap().resolve_snippet("wc").unwrap();
-
-        assert_eq!(result.relative_path, "w/wc");
-    }
-
-    #[test]
-    #[serial_test::serial]
-    fn from_env_accepts_legacy_root_with_commands_subdir() {
-        let dir = tempdir().unwrap();
-        let legacy_root = dir.path().join("legacy_root");
-        let commands_dir = legacy_root.join("commands");
-        fs::create_dir_all(commands_dir.join("w")).unwrap();
-        fs::write(commands_dir.join("w/wc.md"), "content").unwrap();
-
-        let _env_guard = EnvGuard::set("MX_COMMANDS_ROOT", &legacy_root);
         let result = FilesystemSnippetCatalog::from_env().unwrap().resolve_snippet("wc").unwrap();
 
         assert_eq!(result.relative_path, "w/wc");

@@ -70,18 +70,15 @@ impl std::ops::Deref for SafePath {
 
 impl std::fmt::Display for SafePath {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let mut components = self.inner.components().filter_map(|c| match c {
-            Component::Normal(s) => Some(s.to_string_lossy()),
-            _ => None,
-        });
-
-        if let Some(first) = components.next() {
-            write!(f, "{}", first)?;
-            for component in components {
-                write!(f, "/{}", component)?;
-            }
-        }
-        Ok(())
+        // `SafePath` only ever holds `Normal` components, so joining them with `/`
+        // yields a stable, platform-independent rendering.
+        let joined = self
+            .inner
+            .components()
+            .map(|component| component.as_os_str().to_string_lossy())
+            .collect::<Vec<_>>()
+            .join("/");
+        write!(f, "{joined}")
     }
 }
 

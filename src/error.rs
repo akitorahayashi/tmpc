@@ -15,9 +15,6 @@ pub enum AppError {
     ClipboardError(#[from] ClipboardError),
 
     #[error(transparent)]
-    InvalidKey(#[from] InvalidKeyError),
-
-    #[error(transparent)]
     PathTraversal(#[from] PathTraversalError),
 }
 
@@ -45,8 +42,6 @@ pub enum NotFoundError {
     Snippet(String),
     #[error("Context file not found: {0}")]
     ContextFile(String),
-    #[error("File not found: {0}")]
-    File(String),
 }
 
 #[derive(thiserror::Error, Debug)]
@@ -66,34 +61,7 @@ pub enum ClipboardError {
 }
 
 #[derive(thiserror::Error, Debug)]
-pub enum InvalidKeyError {
-    #[error("Path must be under {expected} (got '{actual}')")]
-    NotInCommands { expected: String, actual: String },
-    #[error("Path cannot be empty after {0}")]
-    EmptyAfterPrefix(String),
-    #[error("Path must end with a valid filename: '{0}'")]
-    NoFilename(String),
-    #[error("Directory already exists for key: {0}")]
-    DirectoryExists(String),
-    #[error("Invalid key: {0}")]
-    Other(String),
-}
-
-#[derive(thiserror::Error, Debug)]
 pub enum PathTraversalError {
     #[error("Path traversal detected: {0}")]
     Detected(String),
-}
-
-impl AppError {
-    pub fn kind(&self) -> io::ErrorKind {
-        match self {
-            Self::Io(err) => err.kind(),
-            Self::ConfigError(_) => io::ErrorKind::InvalidInput,
-            Self::NotFound(_) => io::ErrorKind::NotFound,
-            Self::ClipboardError(_) => io::ErrorKind::Other,
-            Self::InvalidKey(_) => io::ErrorKind::InvalidInput,
-            Self::PathTraversal(_) => io::ErrorKind::InvalidInput,
-        }
-    }
 }
