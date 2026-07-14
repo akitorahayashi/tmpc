@@ -1,5 +1,5 @@
 # Rust edition for parsing and formatting
-edition = "2024"
+edition = "2021"
 
 # Maximum line width
 max_width = 100

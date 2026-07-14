@@ -1,40 +1,46 @@
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
+
+/// Splits YAML front matter into `(yaml, body)`. Returns `None` when `content`
+/// has no opening `---` fence or no closing fence, in which case there is no
+/// front matter to separate.
+fn split_frontmatter(content: &str) -> Option<(&str, &str)> {
+    let open_len = if content.starts_with("---\r\n") {
+        5
+    } else if content.starts_with("---\n") {
+        4
+    } else {
+        return None;
+    };
+
+    let after_open = &content[open_len..];
+    let close_pos = find_closing_fence(after_open)?;
+    let yaml = &after_open[..close_pos];
+
+    let fence_and_after = &after_open[close_pos..];
+    let fence_len = if fence_and_after.starts_with("---\r\n") {
+        5
+    } else if fence_and_after.starts_with("---\n") {
+        4
+    } else {
+        3 // "---" at end of file without trailing newline
+    };
+    let body = &after_open[close_pos + fence_len..];
+
+    Some((yaml, body))
+}
 
 /// Strips the YAML front matter from `content` and returns the body.
 /// If no valid front matter exists, returns `content` unchanged.
 pub fn strip_frontmatter(content: &str) -> &str {
-    if !content.starts_with("---\n") && !content.starts_with("---\r\n") {
-        return content;
-    }
-
-    let open_len = if content.starts_with("---\r\n") { 5 } else { 4 };
-    let after_open = &content[open_len..];
-
-    if let Some(close_pos) = find_closing_fence(after_open) {
-        let fence_and_after = &after_open[close_pos..];
-        let fence_len = if fence_and_after.starts_with("---\r\n") {
-            5
-        } else if fence_and_after.starts_with("---\n") {
-            4
-        } else {
-            3 // "---" at end of file without trailing newline
-        };
-        &after_open[close_pos + fence_len..]
-    } else {
-        content
+    match split_frontmatter(content) {
+        Some((_, body)) => body,
+        None => content,
     }
 }
 
 /// Returns the YAML string inside front matter, or `None` if absent / malformed.
-pub fn parse_frontmatter(content: &str) -> Option<&str> {
-    if !content.starts_with("---\n") && !content.starts_with("---\r\n") {
-        return None;
-    }
-
-    let open_len = if content.starts_with("---\r\n") { 5 } else { 4 };
-    let after_open = &content[open_len..];
-    let close_pos = find_closing_fence(after_open)?;
-    Some(&after_open[..close_pos])
+fn parse_frontmatter(content: &str) -> Option<&str> {
+    split_frontmatter(content).map(|(yaml, _)| yaml)
 }
 
 fn find_closing_fence(text: &str) -> Option<usize> {
@@ -53,14 +59,10 @@ fn find_closing_fence(text: &str) -> Option<usize> {
     None
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct SnippetFrontmatter {
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub aliases: Option<Vec<String>>,
 }
 
 pub fn parse_frontmatter_metadata(

@@ -11,15 +11,13 @@
 
 - Structs and Enums: `PascalCase`
 - Functions and Variables: `snake_case`
-- Modules: `snake_case`, commands grouped by resource (`sessions/`, `sources/`, `activities/`)
+- Modules: `snake_case`, grouped by concept owner (`snippets/`, `context_files/`, `clipboard/`, `project_fs/`)
 
 ### Adding Tests
 
-- Unit tests: defined in a `#[cfg(test)] mod tests` block in the corresponding source file.
-- Command tests: use `FakeJulesApi` from `src/testing/fake_jules_api.rs` to stub port responses.
-- HTTP client tests: use `mockito::Server` to mock HTTP responses.
-- CLI tests: located in `tests/cli/` and registered in `tests/cli/mod.rs`.
-- Library tests: located in `tests/library/commands/` and registered in `tests/library/commands/mod.rs`.
+- Unit tests: defined in a `#[cfg(test)] mod tests` block beside the code they exercise.
+- Test doubles: in-memory implementations exposed by their owner modules (`InMemoryCatalog`, `InMemoryContextStore`, `InMemoryClipboard`, `InMemoryWorkspaceFileReader`) stand in for the filesystem and clipboard adapters.
+- CLI and integration tests: located under `tests/` (`tests/cli/`, `tests/context/`, `tests/snippets/`, `tests/security/`) and share the fixtures in `tests/harness/`.
 
 ### Configuration Files
 

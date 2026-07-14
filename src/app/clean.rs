@@ -30,17 +30,14 @@ pub fn execute(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::context_files::resolve_context_path;
     use crate::context_files::ContextFileStore;
     use crate::context_files::InMemoryContextStore;
 
     #[test]
     fn execute_removes_root_when_no_key_is_provided() {
         let store = InMemoryContextStore::default();
-        let relative_path = resolve_context_path("tk");
-        let safe_path = crate::project_fs::SafePath::try_from_path(&relative_path).unwrap();
-        let status = store.prepare_context_file(&safe_path, false).unwrap();
-        store.write_context_contents(&status.path, "content").unwrap();
+        let safe_path = resolve_validated_context_path("tk").unwrap();
+        store.write_context_file(&safe_path, "content", false).unwrap();
 
         let outcome = execute(None, &store).expect("clean command should succeed");
         assert_eq!(outcome.message, "Cleared .mx directory contents");
@@ -49,10 +46,8 @@ mod tests {
     #[test]
     fn execute_removes_specific_context_file() {
         let store = InMemoryContextStore::default();
-        let relative_path = resolve_context_path("tk");
-        let safe_path = crate::project_fs::SafePath::try_from_path(&relative_path).unwrap();
-        let status = store.prepare_context_file(&safe_path, false).unwrap();
-        store.write_context_contents(&status.path, "content").unwrap();
+        let safe_path = resolve_validated_context_path("tk").unwrap();
+        store.write_context_file(&safe_path, "content", false).unwrap();
 
         let outcome =
             execute(Some("tk".to_string()), &store).expect("targeted clean should succeed");

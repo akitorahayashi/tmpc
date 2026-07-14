@@ -11,8 +11,6 @@ pub use in_memory_catalog::InMemoryCatalog;
 
 pub use catalog_entry::SnippetEntry;
 pub use filesystem_catalog::FilesystemSnippetCatalog;
-pub use frontmatter::{
-    parse_frontmatter, parse_frontmatter_metadata, strip_frontmatter, SnippetFrontmatter,
-};
-pub use query::{candidate_key, normalize_query, path_to_string};
+pub use frontmatter::{parse_frontmatter_metadata, strip_frontmatter, SnippetFrontmatter};
+pub(crate) use query::{candidate_key, normalize_query, path_to_string};
 pub use snippet_catalog::SnippetCatalog;

@@ -68,7 +68,6 @@ impl Clipboard for InMemoryClipboard {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::io;
     use tempfile::tempdir;
 
     #[test]
@@ -88,7 +87,7 @@ mod tests {
         let result = clip.copy("abc");
         assert!(result.is_err());
         let err = result.unwrap_err();
-        assert_eq!(err.kind(), io::ErrorKind::Other); // AppError::ClipboardError maps to Other
+        assert!(matches!(err, AppError::ClipboardError(crate::error::ClipboardError::Other(_))));
         let err_msg = err.to_string().to_lowercase();
         assert!(
             err_msg.contains("is a directory")
@@ -108,7 +107,7 @@ mod tests {
         let result = clip.paste();
         assert!(result.is_err());
         let err = result.unwrap_err();
-        assert_eq!(err.kind(), io::ErrorKind::Other); // AppError::ClipboardError maps to Other
+        assert!(matches!(err, AppError::ClipboardError(crate::error::ClipboardError::Other(_))));
         let err_msg = err.to_string().to_lowercase();
         assert!(
             err_msg.contains("is a directory")

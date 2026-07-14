@@ -21,13 +21,13 @@ mx copy wc (alias: mx c wc)
 # Create context files with clipboard content (alias: mx t)
 mx touch tk   # Creates .mx/tasks.md with clipboard content
 mx t rq       # Creates .mx/requirements.md with clipboard content
-mx t pdt      # Creates .mx/pending/tasks.md with clipboard content
+mx t pd-tk    # Creates .mx/pending/tasks.md with clipboard content
 mx t tk1      # Creates .mx/tasks/tasks1.md (dynamic numbered alias)
 
 # View context file contents (alias: mx ct)
 mx cat tk     # Displays contents of .mx/tasks.md
 mx ct rq      # Displays contents of .mx/requirements.md
-mx ct pdt     # Displays contents of .mx/pending/tasks.md
+mx ct pd-tk   # Displays contents of .mx/pending/tasks.md
 mx ct docs/spec  # Displays contents of .mx/docs/spec.md
 
 # Force overwrite existing files
@@ -57,11 +57,9 @@ mx t config.yaml     # Creates .mx/config.yaml (preserves extension)
 | if   | `.mx/info.md`              |
 | aif  | `.mx/additional_info.md`   |
 | rq   | `.mx/requirements.md`      |
-| pdr  | `.mx/pending/requirements.md`|
 | tko  | `.mx/tasks_outline.md`     |
 | tk   | `.mx/tasks.md`             |
 | atk  | `.mx/additional_tasks.md`  |
-| pdt  | `.mx/pending/tasks.md`     |
 | rv   | `.mx/review.md`            |
 | rf   | `.mx/reference.md`         |
 | pl   | `.mx/plan.md`              |
@@ -98,9 +96,8 @@ Common workflow:
 ## Template placeholders (dynamic context)
 
 - Write `{{relative/path.md}}` inside any snippet to inline the referenced file when the snippet is copied.
-- Paths are always resolved relative to the current project root (the directory you run `mx` from) and are validated with the same traversal checks as `mx t`.
+- Paths are always resolved relative to the current working directory (the directory you run `mx` from) and are validated with the same traversal checks as `mx t`.
 - Missing files (or invalid paths) are replaced with a readable marker such as `[mx missing: .mx/tasks.md (NotFound)]` so you can tell what went wrong.
-- When `mx` runs outside of a project (project root cannot be detected), placeholders stay untouched and copy as literal text.
 
 Example:
 

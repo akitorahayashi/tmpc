@@ -3,11 +3,11 @@ use crate::error::AppError;
 use crate::project_fs::SafePath;
 use std::path::{Path, PathBuf};
 
-pub fn resolve_context_path(key: &str) -> PathBuf {
+fn resolve_context_path(key: &str) -> PathBuf {
     let mut current_key = key;
     let mut prefix_path = PathBuf::new();
 
-    while let Some(remainder) = current_key.strip_prefix("pd-") {
+    if let Some(remainder) = current_key.strip_prefix("pd-") {
         prefix_path.push("pending");
         current_key = remainder;
     }
@@ -43,17 +43,24 @@ pub fn resolve_validated_context_path(key: &str) -> Result<SafePath, AppError> {
 mod tests {
     use super::*;
 
+    // The happy-path resolution and traversal-rejection contract is owned by
+    // tests/context/path_resolution.rs; these unit tests cover only the edge
+    // cases that the public-API test does not express.
+
     #[test]
-    fn resolves_alias_dynamic_and_pending_prefix() {
-        assert_eq!(resolve_context_path("tk"), PathBuf::from("tasks.md"));
+    fn numbered_task_alias_maps_to_tasks_subdir() {
         assert_eq!(resolve_context_path("tk12"), PathBuf::from("tasks/tasks12.md"));
-        assert_eq!(resolve_context_path("pd-tk"), PathBuf::from("pending/tasks.md"));
-        assert_eq!(resolve_context_path("docs/spec"), PathBuf::from("docs/spec.md"));
     }
 
     #[test]
-    fn validated_resolver_rejects_traversal_and_accepts_safe_dots() {
-        assert!(resolve_validated_context_path("../escape").is_err());
+    fn pending_prefix_is_stripped_once() {
+        // The `pd-` strip is single-pass: a repeated prefix stays in the filename
+        // rather than nesting another `pending/` directory.
+        assert_eq!(resolve_context_path("pd-pd-tk"), PathBuf::from("pending/pd-tk.md"));
+    }
+
+    #[test]
+    fn validated_resolver_accepts_safe_repeated_dots() {
         assert!(resolve_validated_context_path("notes..v2").is_ok());
     }
 }
