@@ -19,6 +19,26 @@ fn cat_rejects_path_traversal() {
 }
 
 #[test]
+fn copy_rejects_path_traversal() {
+    let home = tempdir().unwrap();
+    fs::create_dir_all(home.path().join(".config/mx/commands")).unwrap();
+    let work = tempdir().unwrap();
+    let clipboard = work.path().join("clipboard.txt");
+    fs::write(&clipboard, "content").unwrap();
+
+    Command::cargo_bin("mx")
+        .unwrap()
+        .current_dir(&work)
+        .env("HOME", home.path())
+        .env("MX_CLIPBOARD_FILE", &clipboard)
+        .arg("copy")
+        .arg("../etc/passwd")
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("Invalid path"));
+}
+
+#[test]
 fn touch_rejects_path_traversal() {
     let temp = tempdir().unwrap();
     let probe_name = format!(

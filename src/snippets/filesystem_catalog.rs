@@ -1,5 +1,6 @@
 use crate::error::{AppError, ConfigError};
-use crate::snippets::{path_to_string, SnippetCatalog, SnippetEntry};
+use crate::project_fs::SafePath;
+use crate::snippets::{SnippetCatalog, SnippetEntry};
 use std::env;
 use std::path::{Path, PathBuf};
 use walkdir::WalkDir;
@@ -54,7 +55,7 @@ impl SnippetCatalog for FilesystemSnippetCatalog {
                 ))
             })?;
             let relative_without_ext = relative.with_extension("");
-            let relative_path = path_to_string(&relative_without_ext)?;
+            let relative_path = SafePath::try_from_path(&relative_without_ext)?.to_string();
             let key = path
                 .file_stem()
                 .and_then(|stem| stem.to_str())
