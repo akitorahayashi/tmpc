@@ -19,12 +19,8 @@ impl FilesystemSnippetCatalog {
 
         let home = env::var("HOME")
             .map_err(|_| AppError::ConfigError(ConfigError::MissingEnvVar("HOME".to_string())))?;
-        let root = PathBuf::from(home).join(".config").join("mx");
-        Self::from_root(root)
-    }
-
-    pub fn from_root<P: AsRef<Path>>(root: P) -> Result<Self, AppError> {
-        Ok(Self { commands_root: root.as_ref().join("commands") })
+        let commands_root = PathBuf::from(home).join(".config").join("mx").join("commands");
+        Ok(Self { commands_root })
     }
 
     pub fn commands_root(&self) -> &Path {
