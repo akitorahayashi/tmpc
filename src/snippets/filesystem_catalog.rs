@@ -85,31 +85,9 @@ impl SnippetCatalog for FilesystemSnippetCatalog {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::env_lock::EnvVarGuard;
     use std::fs;
     use tempfile::tempdir;
-
-    struct EnvGuard {
-        key: &'static str,
-        original: Option<String>,
-    }
-
-    impl EnvGuard {
-        fn set(key: &'static str, value: &Path) -> Self {
-            let original = std::env::var(key).ok();
-            std::env::set_var(key, value);
-            Self { key, original }
-        }
-    }
-
-    impl Drop for EnvGuard {
-        fn drop(&mut self) {
-            if let Some(value) = &self.original {
-                std::env::set_var(self.key, value);
-            } else {
-                std::env::remove_var(self.key);
-            }
-        }
-    }
 
     fn create_catalog(files: &[&str]) -> (FilesystemSnippetCatalog, tempfile::TempDir) {
         let dir = tempdir().unwrap();
@@ -161,7 +139,7 @@ mod tests {
         fs::create_dir_all(commands_dir.join("w")).unwrap();
         fs::write(commands_dir.join("w/wc.md"), "content").unwrap();
 
-        let _env_guard = EnvGuard::set("MX_COMMANDS_ROOT", &commands_dir);
+        let _env_guard = EnvVarGuard::set("MX_COMMANDS_ROOT", &commands_dir);
         let result = FilesystemSnippetCatalog::from_env().unwrap().resolve_snippet("wc").unwrap();
 
         assert_eq!(result.relative_path, "w/wc");

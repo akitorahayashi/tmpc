@@ -203,44 +203,14 @@ impl Clipboard for SystemClipboard {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::env_lock::EnvVarGuard;
     use serial_test::serial;
-    use std::env;
-
-    // A helper to safely modify env vars in tests.
-    // The serial attribute is crucial since env vars are global.
-    struct EnvVarLock {
-        key: &'static str,
-        original_value: Option<String>,
-    }
-
-    impl EnvVarLock {
-        fn set(key: &'static str, value: &str) -> Self {
-            let original_value = env::var(key).ok();
-            env::set_var(key, value);
-            Self { key, original_value }
-        }
-
-        fn remove(key: &'static str) -> Self {
-            let original_value = env::var(key).ok();
-            env::remove_var(key);
-            Self { key, original_value }
-        }
-    }
-
-    impl Drop for EnvVarLock {
-        fn drop(&mut self) {
-            match &self.original_value {
-                Some(val) => env::set_var(self.key, val),
-                None => env::remove_var(self.key),
-            }
-        }
-    }
 
     #[test]
     #[serial]
     fn detect_uses_copy_and_paste_cmd_env_vars() {
-        let _copy_lock = EnvVarLock::set("MX_COPY_CMD", "mycopy --arg");
-        let _paste_lock = EnvVarLock::set("MX_PASTE_CMD", "mypaste");
+        let _copy_lock = EnvVarGuard::set("MX_COPY_CMD", "mycopy --arg");
+        let _paste_lock = EnvVarGuard::set("MX_PASTE_CMD", "mypaste");
 
         let clip = SystemClipboard::detect_for_os("macos").unwrap();
 
@@ -253,8 +223,8 @@ mod tests {
     #[test]
     #[serial]
     fn detect_returns_error_if_only_copy_cmd_is_set() {
-        let _copy_lock = EnvVarLock::set("MX_COPY_CMD", "mycopy");
-        let _paste_lock = EnvVarLock::remove("MX_PASTE_CMD");
+        let _copy_lock = EnvVarGuard::set("MX_COPY_CMD", "mycopy");
+        let _paste_lock = EnvVarGuard::remove("MX_PASTE_CMD");
 
         let result = SystemClipboard::detect_for_os("macos");
         assert!(result.is_err());
@@ -267,8 +237,8 @@ mod tests {
     #[test]
     #[serial]
     fn detect_returns_error_if_only_paste_cmd_is_set() {
-        let _copy_lock = EnvVarLock::remove("MX_COPY_CMD");
-        let _paste_lock = EnvVarLock::set("MX_PASTE_CMD", "mypaste");
+        let _copy_lock = EnvVarGuard::remove("MX_COPY_CMD");
+        let _paste_lock = EnvVarGuard::set("MX_PASTE_CMD", "mypaste");
 
         let result = SystemClipboard::detect_for_os("macos");
         assert!(result.is_err());
@@ -281,9 +251,9 @@ mod tests {
     #[test]
     #[serial]
     fn detect_uses_clipboard_cmd_env_var() {
-        let _copy_lock = EnvVarLock::remove("MX_COPY_CMD");
-        let _paste_lock = EnvVarLock::remove("MX_PASTE_CMD");
-        let _clip_lock = EnvVarLock::set("MX_CLIPBOARD_CMD", "myclip --shared");
+        let _copy_lock = EnvVarGuard::remove("MX_COPY_CMD");
+        let _paste_lock = EnvVarGuard::remove("MX_PASTE_CMD");
+        let _clip_lock = EnvVarGuard::set("MX_CLIPBOARD_CMD", "myclip --shared");
 
         let clip = SystemClipboard::detect_for_os("macos").unwrap();
 
@@ -296,9 +266,9 @@ mod tests {
     #[test]
     #[serial]
     fn detect_macos_defaults() {
-        let _copy_lock = EnvVarLock::remove("MX_COPY_CMD");
-        let _paste_lock = EnvVarLock::remove("MX_PASTE_CMD");
-        let _clip_lock = EnvVarLock::remove("MX_CLIPBOARD_CMD");
+        let _copy_lock = EnvVarGuard::remove("MX_COPY_CMD");
+        let _paste_lock = EnvVarGuard::remove("MX_PASTE_CMD");
+        let _clip_lock = EnvVarGuard::remove("MX_CLIPBOARD_CMD");
 
         let clip = SystemClipboard::detect_for_os("macos").unwrap();
         assert_eq!(clip.copy_command.program, "pbcopy");
@@ -308,9 +278,9 @@ mod tests {
     #[test]
     #[serial]
     fn detect_windows_defaults() {
-        let _copy_lock = EnvVarLock::remove("MX_COPY_CMD");
-        let _paste_lock = EnvVarLock::remove("MX_PASTE_CMD");
-        let _clip_lock = EnvVarLock::remove("MX_CLIPBOARD_CMD");
+        let _copy_lock = EnvVarGuard::remove("MX_COPY_CMD");
+        let _paste_lock = EnvVarGuard::remove("MX_PASTE_CMD");
+        let _clip_lock = EnvVarGuard::remove("MX_CLIPBOARD_CMD");
 
         let clip = SystemClipboard::detect_for_os("windows").unwrap();
         assert_eq!(clip.copy_command.program, "clip");
@@ -321,9 +291,9 @@ mod tests {
     #[test]
     #[serial]
     fn detect_unsupported_os() {
-        let _copy_lock = EnvVarLock::remove("MX_COPY_CMD");
-        let _paste_lock = EnvVarLock::remove("MX_PASTE_CMD");
-        let _clip_lock = EnvVarLock::remove("MX_CLIPBOARD_CMD");
+        let _copy_lock = EnvVarGuard::remove("MX_COPY_CMD");
+        let _paste_lock = EnvVarGuard::remove("MX_PASTE_CMD");
+        let _clip_lock = EnvVarGuard::remove("MX_CLIPBOARD_CMD");
 
         let result = SystemClipboard::detect_for_os("templeos");
         assert!(matches!(
@@ -345,8 +315,8 @@ mod tests {
     fn copy_succeeds_when_command_succeeds() {
         // We use a command that reads from stdin to avoid BrokenPipe errors.
         let cmd = if cfg!(windows) { "findstr ." } else { "cat" };
-        let _copy_lock = EnvVarLock::set("MX_COPY_CMD", cmd);
-        let _paste_lock = EnvVarLock::set("MX_PASTE_CMD", cmd);
+        let _copy_lock = EnvVarGuard::set("MX_COPY_CMD", cmd);
+        let _paste_lock = EnvVarGuard::set("MX_PASTE_CMD", cmd);
 
         let clip = SystemClipboard::detect_for_os("macos").unwrap();
         let result = clip.copy("test content");
@@ -358,8 +328,8 @@ mod tests {
     #[serial]
     fn copy_returns_error_when_command_fails() {
         // 'cargo nonexistent-subcommand-12345' will exit with non-zero
-        let _copy_lock = EnvVarLock::set("MX_COPY_CMD", "cargo nonexistent-subcommand-12345");
-        let _paste_lock = EnvVarLock::set("MX_PASTE_CMD", "cargo nonexistent-subcommand-12345");
+        let _copy_lock = EnvVarGuard::set("MX_COPY_CMD", "cargo nonexistent-subcommand-12345");
+        let _paste_lock = EnvVarGuard::set("MX_PASTE_CMD", "cargo nonexistent-subcommand-12345");
 
         let clip = SystemClipboard::detect_for_os("macos").unwrap();
         let result = clip.copy("test content");
@@ -370,9 +340,9 @@ mod tests {
     #[test]
     #[serial]
     fn copy_returns_error_when_program_not_found() {
-        let _copy_lock = EnvVarLock::set("MX_COPY_CMD", "nonexistent_command_12345");
+        let _copy_lock = EnvVarGuard::set("MX_COPY_CMD", "nonexistent_command_12345");
         let cmd = if cfg!(windows) { "findstr ." } else { "cat" };
-        let _paste_lock = EnvVarLock::set("MX_PASTE_CMD", cmd);
+        let _paste_lock = EnvVarGuard::set("MX_PASTE_CMD", cmd);
 
         let clip = SystemClipboard::detect_for_os("macos").unwrap();
         let result = clip.copy("test content");
@@ -385,8 +355,8 @@ mod tests {
     #[serial]
     fn paste_succeeds_and_returns_output() {
         let cmd = if cfg!(windows) { "findstr ." } else { "cat" };
-        let _copy_lock = EnvVarLock::set("MX_COPY_CMD", cmd);
-        let _paste_lock = EnvVarLock::set("MX_PASTE_CMD", "echo test-output");
+        let _copy_lock = EnvVarGuard::set("MX_COPY_CMD", cmd);
+        let _paste_lock = EnvVarGuard::set("MX_PASTE_CMD", "echo test-output");
 
         let clip = SystemClipboard::detect_for_os("macos").unwrap();
         let result = clip.paste();
@@ -399,8 +369,8 @@ mod tests {
     #[test]
     #[serial]
     fn paste_returns_error_when_command_fails() {
-        let _copy_lock = EnvVarLock::set("MX_COPY_CMD", "cargo nonexistent-subcommand-12345");
-        let _paste_lock = EnvVarLock::set("MX_PASTE_CMD", "cargo nonexistent-subcommand-12345");
+        let _copy_lock = EnvVarGuard::set("MX_COPY_CMD", "cargo nonexistent-subcommand-12345");
+        let _paste_lock = EnvVarGuard::set("MX_PASTE_CMD", "cargo nonexistent-subcommand-12345");
 
         let clip = SystemClipboard::detect_for_os("macos").unwrap();
         let result = clip.paste();
@@ -412,8 +382,8 @@ mod tests {
     #[serial]
     fn paste_returns_error_when_program_not_found() {
         let cmd = if cfg!(windows) { "findstr ." } else { "cat" };
-        let _copy_lock = EnvVarLock::set("MX_COPY_CMD", cmd);
-        let _paste_lock = EnvVarLock::set("MX_PASTE_CMD", "nonexistent_command_12345");
+        let _copy_lock = EnvVarGuard::set("MX_COPY_CMD", cmd);
+        let _paste_lock = EnvVarGuard::set("MX_PASTE_CMD", "nonexistent_command_12345");
 
         let clip = SystemClipboard::detect_for_os("macos").unwrap();
         let result = clip.paste();
