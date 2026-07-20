@@ -67,6 +67,15 @@ impl SnippetCatalog for FilesystemSnippetCatalog {
         files.sort_by(|a, b| a.relative_path.cmp(&b.relative_path));
         Ok(files)
     }
+
+    fn read_snippet(&self, entry: &SnippetEntry) -> Result<String, AppError> {
+        std::fs::read_to_string(&entry.absolute_path).map_err(|err| {
+            AppError::Io(std::io::Error::new(
+                err.kind(),
+                format!("Failed to read {}: {}", entry.absolute_path.display(), err),
+            ))
+        })
+    }
 }
 
 #[cfg(test)]
@@ -119,6 +128,25 @@ mod tests {
         let (catalog, _dir) = create_catalog(&["w/wc.md"]);
         assert_eq!(catalog.resolve_snippet("w/wc").unwrap().relative_path, "w/wc");
         assert_eq!(catalog.resolve_snippet("wc").unwrap().relative_path, "w/wc");
+    }
+
+    #[test]
+    fn read_snippet_reads_file_contents() {
+        let (catalog, _dir) = create_catalog(&["w/wc.md"]);
+        let entry = catalog.resolve_snippet("wc").unwrap();
+        assert_eq!(catalog.read_snippet(&entry).unwrap(), "content");
+    }
+
+    #[test]
+    fn read_snippet_errors_with_path_for_missing_file() {
+        let (catalog, _dir) = create_catalog(&[]);
+        let entry = SnippetEntry {
+            key: "missing".to_string(),
+            relative_path: "missing".to_string(),
+            absolute_path: catalog.commands_root().join("missing.md"),
+        };
+        let err = catalog.read_snippet(&entry).unwrap_err();
+        assert!(err.to_string().contains("Failed to read"));
     }
 
     #[test]

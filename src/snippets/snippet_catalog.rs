@@ -4,6 +4,11 @@ use crate::snippets::{candidate_key, normalize_query, SnippetEntry};
 pub trait SnippetCatalog {
     fn enumerate_snippets(&self) -> Result<Vec<SnippetEntry>, AppError>;
 
+    /// Reads the raw contents of a resolved snippet. Owners that back snippets
+    /// with files perform the read here, so the app layer never touches the
+    /// filesystem directly.
+    fn read_snippet(&self, entry: &SnippetEntry) -> Result<String, AppError>;
+
     /// Resolves a raw query to a single snippet. The query is normalized (the
     /// `commands/` prefix and `.md` suffix are stripped and path safety is
     /// enforced), then matched first by exact relative path and otherwise by key.
