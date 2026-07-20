@@ -30,8 +30,6 @@ pub enum ConfigError {
     InvalidUtf8,
     #[error("Unable to derive relative path for: {0}")]
     RelativePathDerivation(String),
-    #[error("File system error: {0}")]
-    Io(String),
     #[error("Configuration error: {0}")]
     Other(String),
 }

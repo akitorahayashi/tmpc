@@ -1,6 +1,6 @@
 use crate::error::{AppError, ConfigError};
 use crate::project_fs::SafePath;
-use std::path::{Component, Path};
+use std::path::Path;
 
 pub fn normalize_query(raw: &str) -> Result<SafePath, AppError> {
     let trimmed = raw.trim().trim_start_matches('/');
@@ -16,39 +16,16 @@ pub fn normalize_query(raw: &str) -> Result<SafePath, AppError> {
         normalized = stripped.to_string();
     }
 
-    let safe_path = SafePath::try_from_path(Path::new(&normalized)).map_err(|_| {
-        AppError::ConfigError(ConfigError::Other(
-            "Snippet paths cannot contain empty, absolute, or traversal segments".to_string(),
-        ))
-    })?;
-
-    Ok(safe_path)
+    // `SafePath` is the single traversal authority; propagate its error rather
+    // than remapping it, so a bad snippet query and a bad context key report the
+    // same `AppError::PathTraversal`.
+    SafePath::try_from_path(Path::new(&normalized))
 }
 
 pub fn candidate_key(normalized_query: &str) -> String {
-    normalized_query.rsplit('/').next().unwrap_or(normalized_query).to_string()
-}
-
-pub fn path_to_string(path: &Path) -> Result<String, AppError> {
-    let mut parts = Vec::new();
-    for component in path.components() {
-        match component {
-            Component::Normal(segment) => parts.push(
-                segment
-                    .to_str()
-                    .ok_or(AppError::ConfigError(ConfigError::InvalidUtf8))?
-                    .to_string(),
-            ),
-            Component::CurDir => continue,
-            _ => {
-                return Err(AppError::ConfigError(ConfigError::Other(
-                    "Snippet paths cannot include traversal components".to_string(),
-                )));
-            }
-        }
-    }
-
-    Ok(parts.join("/"))
+    // A normalized query has no empty segments, so `rsplit` always yields the
+    // last path segment.
+    normalized_query.rsplit('/').next().unwrap_or_default().to_string()
 }
 
 #[cfg(test)]

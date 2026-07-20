@@ -6,6 +6,8 @@
    `~/.config/mx/commands/` into your clipboard.
 2. Context orchestration: type `mx touch <key>` (alias `mx t`) to create context files in your project with clipboard content, and `mx cat <key>` (alias `mx ct`) to view their contents.
 
+`mx` runs on macOS and Linux.
+
 ## Storage layout
 
 ```text

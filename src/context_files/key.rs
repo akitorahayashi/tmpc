@@ -35,6 +35,11 @@ fn resolve_context_path(key: &str) -> PathBuf {
 
 pub fn resolve_validated_context_path(key: &str) -> Result<SafePath, AppError> {
     let resolved = resolve_context_path(key);
+    // The resolved-path check on the last line is the security boundary.
+    // Resolution only prepends `pending/`/`tasks/` segments or appends an
+    // extension, so it can never remove a traversal segment; validating the raw
+    // key first is deliberate defense-in-depth against future changes to the
+    // resolution logic, not a redundant check to be deleted.
     SafePath::try_from_path(Path::new(key))?;
     SafePath::try_from_path(&resolved)
 }

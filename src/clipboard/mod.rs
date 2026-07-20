@@ -3,7 +3,9 @@ mod file_clipboard;
 mod system_clipboard;
 
 #[cfg(test)]
-pub use file_clipboard::InMemoryClipboard;
+mod in_memory_clipboard;
+#[cfg(test)]
+pub use in_memory_clipboard::InMemoryClipboard;
 
 use crate::error::AppError;
 use std::env;

@@ -1,5 +1,6 @@
 use crate::app;
-use crate::error::AppError;
+use crate::app::{ListEntry, ListEntryError, SnippetMetadata};
+use crate::error::{AppError, ConfigError};
 use crate::snippets::FilesystemSnippetCatalog;
 
 pub(crate) fn run() -> Result<(), AppError> {
@@ -11,14 +12,33 @@ pub(crate) fn run() -> Result<(), AppError> {
     }
 
     println!("📚 Available snippets:\n");
-    for app::ListEntry { snippet, relative_path, title, description } in entries {
-        println!("- {snippet} ({relative_path})");
-        if let Some(title) = title {
-            println!("  • {title}");
+    let mut broken = 0usize;
+    for ListEntry { snippet, relative_path, metadata } in entries {
+        match metadata {
+            Ok(SnippetMetadata { title, description }) => {
+                println!("- {snippet} ({relative_path})");
+                if let Some(title) = title {
+                    println!("  • {title}");
+                }
+                if let Some(description) = description {
+                    println!("    {description}");
+                }
+            }
+            Err(err) => {
+                broken += 1;
+                let marker = match err {
+                    ListEntryError::InvalidFrontMatter(e) => format!("invalid front matter: {e}"),
+                    ListEntryError::Unreadable(e) => format!("unreadable: {e}"),
+                };
+                println!("- {snippet} ({relative_path}) [{marker}]");
+            }
         }
-        if let Some(description) = description {
-            println!("    {description}");
-        }
+    }
+
+    if broken > 0 {
+        return Err(AppError::ConfigError(ConfigError::Other(format!(
+            "{broken} snippet(s) could not be listed; see the markers above"
+        ))));
     }
 
     Ok(())

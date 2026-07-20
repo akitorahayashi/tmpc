@@ -21,7 +21,7 @@ Snippets are stored as Markdown files under `~/.config/mx/commands/`. Metadata (
 - `src/`: Main source code for the Rust application.
     - `src/cli/`: Interface adapter for clap parsing and process output.
     - `src/app/`: Application orchestration grouped by use-case family.
-    - `src/snippets/`: Snippet ownership (contracts, models, filesystem implementations, checkout implementation, template content).
+    - `src/snippets/`: Snippet ownership (catalog contract, entry model, front matter, filesystem catalog, query normalization).
     - `src/context_files/`: Context-file ownership (alias/path resolution, context lifecycle storage).
     - `src/clipboard/`: Clipboard ownership (contract and implementations).
     - `src/project_fs/`: Safe paths and workspace filesystem ownership.

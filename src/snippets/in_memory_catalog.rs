@@ -1,19 +1,36 @@
 use crate::error::AppError;
 use crate::snippets::{SnippetCatalog, SnippetEntry};
+use std::collections::HashMap;
+use std::path::PathBuf;
 
 pub struct InMemoryCatalog {
     entries: Vec<SnippetEntry>,
+    contents: HashMap<PathBuf, String>,
 }
 
 impl InMemoryCatalog {
     pub fn new(entries: Vec<SnippetEntry>) -> Self {
-        Self { entries }
+        Self { entries, contents: HashMap::new() }
+    }
+
+    pub fn with_content(mut self, entry: &SnippetEntry, content: &str) -> Self {
+        self.contents.insert(entry.absolute_path.clone(), content.to_string());
+        self
     }
 }
 
 impl SnippetCatalog for InMemoryCatalog {
     fn enumerate_snippets(&self) -> Result<Vec<SnippetEntry>, AppError> {
         Ok(self.entries.clone())
+    }
+
+    fn read_snippet(&self, entry: &SnippetEntry) -> Result<String, AppError> {
+        self.contents.get(&entry.absolute_path).cloned().ok_or_else(|| {
+            AppError::Io(std::io::Error::new(
+                std::io::ErrorKind::NotFound,
+                format!("No in-memory content for {}", entry.absolute_path.display()),
+            ))
+        })
     }
 }
 
@@ -33,8 +50,8 @@ mod tests {
     fn resolve_snippet_normalizes_query_and_matches_by_key() {
         let catalog = InMemoryCatalog::new(vec![entry("wc", "w/wc")]);
 
-        // The default resolution normalizes `commands/…​.md` queries, matching the
-        // filesystem catalog rather than the old raw-string lookup.
+        // The default resolution normalizes `commands/….md` queries the same way
+        // the filesystem catalog does.
         assert_eq!(catalog.resolve_snippet("commands/w/wc.md").unwrap().relative_path, "w/wc");
         assert_eq!(catalog.resolve_snippet("w/wc").unwrap().relative_path, "w/wc");
         assert_eq!(catalog.resolve_snippet("wc").unwrap().relative_path, "w/wc");

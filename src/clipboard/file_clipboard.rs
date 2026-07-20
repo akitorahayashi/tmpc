@@ -1,7 +1,5 @@
 use crate::clipboard::Clipboard;
 use crate::error::AppError;
-#[cfg(test)]
-use std::cell::RefCell;
 use std::fs;
 use std::path::PathBuf;
 
@@ -37,35 +35,6 @@ impl Clipboard for FileClipboard {
 }
 
 #[cfg(test)]
-#[derive(Default)]
-pub struct InMemoryClipboard {
-    buffer: RefCell<String>,
-}
-
-#[cfg(test)]
-impl InMemoryClipboard {
-    pub fn contents(&self) -> String {
-        self.buffer.borrow().clone()
-    }
-
-    pub fn set_contents(&self, value: &str) {
-        self.buffer.replace(value.to_string());
-    }
-}
-
-#[cfg(test)]
-impl Clipboard for InMemoryClipboard {
-    fn copy(&self, text: &str) -> Result<(), AppError> {
-        self.buffer.replace(text.to_string());
-        Ok(())
-    }
-
-    fn paste(&self) -> Result<String, AppError> {
-        Ok(self.buffer.borrow().clone())
-    }
-}
-
-#[cfg(test)]
 mod tests {
     use super::*;
     use tempfile::tempdir;
@@ -90,9 +59,7 @@ mod tests {
         assert!(matches!(err, AppError::ClipboardError(crate::error::ClipboardError::Other(_))));
         let err_msg = err.to_string().to_lowercase();
         assert!(
-            err_msg.contains("is a directory")
-                || err_msg.contains("access is denied")
-                || err_msg.contains("permission denied"),
+            err_msg.contains("is a directory") || err_msg.contains("permission denied"),
             "Unexpected error message: {}",
             err_msg
         );
@@ -110,9 +77,7 @@ mod tests {
         assert!(matches!(err, AppError::ClipboardError(crate::error::ClipboardError::Other(_))));
         let err_msg = err.to_string().to_lowercase();
         assert!(
-            err_msg.contains("is a directory")
-                || err_msg.contains("access is denied")
-                || err_msg.contains("permission denied"),
+            err_msg.contains("is a directory") || err_msg.contains("permission denied"),
             "Unexpected error message: {}",
             err_msg
         );
