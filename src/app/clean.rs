@@ -1,10 +1,13 @@
 use crate::context_files::resolve_validated_context_path;
 use crate::context_files::ContextFileStore;
 use crate::error::AppError;
+use std::path::PathBuf;
 
 #[derive(Debug, Clone)]
-pub struct CleanOutcome {
-    pub message: String,
+pub enum CleanOutcome {
+    ClearedRoot,
+    RootMissing,
+    RemovedFile(PathBuf),
 }
 
 pub fn execute(
@@ -14,15 +17,15 @@ pub fn execute(
     match key {
         None => {
             if store.remove_context_root()? {
-                Ok(CleanOutcome { message: "Cleared .mx directory contents".to_string() })
+                Ok(CleanOutcome::ClearedRoot)
             } else {
-                Ok(CleanOutcome { message: ".mx directory not found".to_string() })
+                Ok(CleanOutcome::RootMissing)
             }
         }
         Some(key) => {
             let relative_path = resolve_validated_context_path(&key)?;
             let target_path = store.remove_context_file(&relative_path)?;
-            Ok(CleanOutcome { message: format!("Removed {}", target_path.display()) })
+            Ok(CleanOutcome::RemovedFile(target_path))
         }
     }
 }
@@ -34,13 +37,21 @@ mod tests {
     use crate::context_files::InMemoryContextStore;
 
     #[test]
-    fn execute_removes_root_when_no_key_is_provided() {
+    fn execute_clears_root_when_no_key_is_provided() {
         let store = InMemoryContextStore::default();
         let safe_path = resolve_validated_context_path("tk").unwrap();
         store.write_context_file(&safe_path, "content", false).unwrap();
 
         let outcome = execute(None, &store).expect("clean command should succeed");
-        assert_eq!(outcome.message, "Cleared .mx directory contents");
+        assert!(matches!(outcome, CleanOutcome::ClearedRoot));
+    }
+
+    #[test]
+    fn execute_reports_missing_root_when_nothing_to_clear() {
+        let store = InMemoryContextStore::default();
+
+        let outcome = execute(None, &store).expect("clean command should succeed");
+        assert!(matches!(outcome, CleanOutcome::RootMissing));
     }
 
     #[test]
@@ -51,6 +62,11 @@ mod tests {
 
         let outcome =
             execute(Some("tk".to_string()), &store).expect("targeted clean should succeed");
-        assert!(outcome.message.contains(".mx/tasks.md"));
+        match outcome {
+            CleanOutcome::RemovedFile(path) => {
+                assert!(path.to_string_lossy().contains(".mx/tasks.md"));
+            }
+            other => panic!("expected RemovedFile, got {other:?}"),
+        }
     }
 }
