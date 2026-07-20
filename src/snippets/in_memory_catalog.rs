@@ -50,8 +50,8 @@ mod tests {
     fn resolve_snippet_normalizes_query_and_matches_by_key() {
         let catalog = InMemoryCatalog::new(vec![entry("wc", "w/wc")]);
 
-        // The default resolution normalizes `commands/…​.md` queries, matching the
-        // filesystem catalog rather than the old raw-string lookup.
+        // The default resolution normalizes `commands/….md` queries the same way
+        // the filesystem catalog does.
         assert_eq!(catalog.resolve_snippet("commands/w/wc.md").unwrap().relative_path, "w/wc");
         assert_eq!(catalog.resolve_snippet("w/wc").unwrap().relative_path, "w/wc");
         assert_eq!(catalog.resolve_snippet("wc").unwrap().relative_path, "w/wc");

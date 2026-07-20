@@ -303,12 +303,9 @@ mod tests {
         ));
     }
 
-    // We intentionally removed the `detect_linux_fails_when_tools_missing` test.
-    // It manipulated the global `PATH` environment variable which is unsafe in a
-    // multithreaded test suite, even with `#[serial]`, as other unrelated tests
-    // may still spawn subprocesses concurrently and fail.
-    // The conditional compilation and tool discovery logic is tested well enough
-    // by the other fallback and override tests.
+    // Linux tool discovery is not tested by mutating `PATH`: it is process-global
+    // and unsafe to change even under `#[serial]`, since other tests may spawn
+    // subprocesses concurrently. The override and fallback tests cover it instead.
 
     #[test]
     #[serial]
