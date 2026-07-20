@@ -59,9 +59,7 @@ mod tests {
         assert!(matches!(err, AppError::ClipboardError(crate::error::ClipboardError::Other(_))));
         let err_msg = err.to_string().to_lowercase();
         assert!(
-            err_msg.contains("is a directory")
-                || err_msg.contains("access is denied")
-                || err_msg.contains("permission denied"),
+            err_msg.contains("is a directory") || err_msg.contains("permission denied"),
             "Unexpected error message: {}",
             err_msg
         );
@@ -79,9 +77,7 @@ mod tests {
         assert!(matches!(err, AppError::ClipboardError(crate::error::ClipboardError::Other(_))));
         let err_msg = err.to_string().to_lowercase();
         assert!(
-            err_msg.contains("is a directory")
-                || err_msg.contains("access is denied")
-                || err_msg.contains("permission denied"),
+            err_msg.contains("is a directory") || err_msg.contains("permission denied"),
             "Unexpected error message: {}",
             err_msg
         );

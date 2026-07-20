@@ -15,7 +15,7 @@ code "$(mx which wc)"
 # Show version
 mx --version
 
-# Copy a snippet into the clipboard (uses pbcopy/wl-copy/xclip/clip automatically)
+# Copy a snippet into the clipboard (uses pbcopy/wl-copy/xclip automatically)
 mx copy wc (alias: mx c wc)
 
 # Create context files with clipboard content (alias: mx t)

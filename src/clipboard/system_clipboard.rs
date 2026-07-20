@@ -78,14 +78,6 @@ impl SystemClipboard {
                 paste_command: ClipboardCommand::new("pbpaste"),
             }),
             "linux" => Self::detect_linux(),
-            "windows" => Ok(Self {
-                copy_command: ClipboardCommand::new("clip"),
-                paste_command: ClipboardCommand::new("powershell").with_args([
-                    "-noprofile",
-                    "-command",
-                    "Get-Clipboard",
-                ]),
-            }),
             other => Err(AppError::ClipboardError(ClipboardError::UnsupportedPlatform(
                 other.to_string(),
             ))),
@@ -277,19 +269,6 @@ mod tests {
 
     #[test]
     #[serial]
-    fn detect_windows_defaults() {
-        let _copy_lock = EnvVarGuard::remove("MX_COPY_CMD");
-        let _paste_lock = EnvVarGuard::remove("MX_PASTE_CMD");
-        let _clip_lock = EnvVarGuard::remove("MX_CLIPBOARD_CMD");
-
-        let clip = SystemClipboard::detect_for_os("windows").unwrap();
-        assert_eq!(clip.copy_command.program, "clip");
-        assert_eq!(clip.paste_command.program, "powershell");
-        assert_eq!(clip.paste_command.args, vec!["-noprofile", "-command", "Get-Clipboard"]);
-    }
-
-    #[test]
-    #[serial]
     fn detect_unsupported_os() {
         let _copy_lock = EnvVarGuard::remove("MX_COPY_CMD");
         let _paste_lock = EnvVarGuard::remove("MX_PASTE_CMD");
@@ -311,7 +290,7 @@ mod tests {
     #[serial]
     fn copy_succeeds_when_command_succeeds() {
         // We use a command that reads from stdin to avoid BrokenPipe errors.
-        let cmd = if cfg!(windows) { "findstr ." } else { "cat" };
+        let cmd = "cat";
         let _copy_lock = EnvVarGuard::set("MX_COPY_CMD", cmd);
         let _paste_lock = EnvVarGuard::set("MX_PASTE_CMD", cmd);
 
@@ -338,7 +317,7 @@ mod tests {
     #[serial]
     fn copy_returns_error_when_program_not_found() {
         let _copy_lock = EnvVarGuard::set("MX_COPY_CMD", "nonexistent_command_12345");
-        let cmd = if cfg!(windows) { "findstr ." } else { "cat" };
+        let cmd = "cat";
         let _paste_lock = EnvVarGuard::set("MX_PASTE_CMD", cmd);
 
         let clip = SystemClipboard::detect_for_os("macos").unwrap();
@@ -351,7 +330,7 @@ mod tests {
     #[test]
     #[serial]
     fn paste_succeeds_and_returns_output() {
-        let cmd = if cfg!(windows) { "findstr ." } else { "cat" };
+        let cmd = "cat";
         let _copy_lock = EnvVarGuard::set("MX_COPY_CMD", cmd);
         let _paste_lock = EnvVarGuard::set("MX_PASTE_CMD", "echo test-output");
 
@@ -378,7 +357,7 @@ mod tests {
     #[test]
     #[serial]
     fn paste_returns_error_when_program_not_found() {
-        let cmd = if cfg!(windows) { "findstr ." } else { "cat" };
+        let cmd = "cat";
         let _copy_lock = EnvVarGuard::set("MX_COPY_CMD", cmd);
         let _paste_lock = EnvVarGuard::set("MX_PASTE_CMD", "nonexistent_command_12345");
 
