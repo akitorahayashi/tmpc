@@ -2,6 +2,7 @@ use crate::error::{AppError, ConfigError};
 use crate::project_fs::SafePath;
 use crate::snippets::{SnippetCatalog, SnippetEntry};
 use std::env;
+use std::io;
 use std::path::{Path, PathBuf};
 use walkdir::WalkDir;
 
@@ -39,8 +40,10 @@ impl SnippetCatalog for FilesystemSnippetCatalog {
 
         let mut files = Vec::new();
         for entry in WalkDir::new(&self.commands_root) {
-            let entry =
-                entry.map_err(|err| AppError::ConfigError(ConfigError::Io(err.to_string())))?;
+            let entry = entry.map_err(|err| {
+                let message = err.to_string();
+                AppError::Io(err.into_io_error().unwrap_or_else(|| io::Error::other(message)))
+            })?;
             if !entry.file_type().is_file() {
                 continue;
             }
