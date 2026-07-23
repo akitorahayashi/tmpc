@@ -1,48 +1,84 @@
-# Development Overview
+# mx
 
-This document provides a comprehensive overview of the `mx` project, including its architecture, coding standards, and key development tasks.
+## Project Overview
 
-## Project Summary
+`mx` is a Rust CLI for two workflows: resolving Markdown snippets from a recursive catalog and copying them to the clipboard, and managing clipboard-backed context files under `.mx/`. The default snippet catalog is `~/.config/mx/commands/`; context files and snippet placeholders resolve from the process's current working directory. There is no upward project-root discovery.
 
-`mx` is a Rust CLI tool designed to streamline two developer workflows:
-1.  Quickly copying predefined code snippets to the clipboard.
-2.  Managing context files in project directories with flexible path resolution, automatic directory creation, and clipboard paste via the `mx touch` command.
-
-It uses explicit ownership boundaries. `src/cli/` owns clap parsing and process-facing behavior, `src/app/` owns use-case orchestration, and concept owners (`src/snippets/`, `src/context_files/`, `src/clipboard/`, `src/project_fs/`) own their contracts, models, and implementations. `src/error.rs` is the shared error boundary.
-
-`SafePath` serves as the path-safety boundary under `src/project_fs/`. It guarantees that any path it wraps is free from traversal segments, allowing command and owner logic to rely on strongly typed safe traversal.
-
-Snippets are stored as Markdown files under `~/.config/mx/commands/`. Metadata (title, description) is embedded as YAML front matter in each file. `mx copy` strips front matter before putting the body on the clipboard.
+The crate uses explicit ownership boundaries. `src/cli/` owns clap parsing, concrete adapter construction, terminal output, and process exit behavior. `src/app/` owns use-case orchestration over injected contracts. Concept owners (`src/snippets/`, `src/context_files/`, `src/clipboard/`, and `src/project_fs/`) own their contracts, models, and implementations. `src/error.rs` is the shared error boundary.
 
 ## Directory Structure
 
-- `./`: Root directory containing `Cargo.toml`, `README.md`, and configuration files.
-- `.github/`: CI/CD workflows for building, testing, and linting.
-- `src/`: Main source code for the Rust application.
-    - `src/cli/`: Interface adapter for clap parsing and process output.
-    - `src/app/`: Application orchestration grouped by use-case family.
-    - `src/snippets/`: Snippet ownership (catalog contract, entry model, front matter, filesystem catalog, query normalization).
-    - `src/context_files/`: Context-file ownership (alias/path resolution, context lifecycle storage).
-    - `src/clipboard/`: Clipboard ownership (contract and implementations).
-    - `src/project_fs/`: Safe paths and workspace filesystem ownership.
-    - `src/error.rs`: Shared application errors.
-- `tests/`: Integration tests for the CLI and its core API.
+```text
+src/
+  main.rs            Binary entry point
+  lib.rs             Public crate surface and use-case re-exports
+  error.rs           AppError and domain error taxonomy
+  env_lock.rs        Test-only environment-variable RAII guard
+  cli/               Clap command definitions and process-facing adapters
+  app/               One orchestration module per CLI use case
+  snippets/          Catalog contract, lookup, front matter, and filesystem catalog
+  context_files/     Context-key resolution and `.mx/` lifecycle storage
+  clipboard/         Clipboard contract and file/system implementations
+  project_fs/        Current-directory workspace, SafePath, and workspace file reads
+tests/
+  cli/               End-to-end command, alias, output, and exit-status behavior
+  context/           Context path and lifecycle contracts
+  snippets/          Catalog lookup and placeholder expansion
+  security/          Public path-traversal behavior
+  harness/           TempDir, file-clipboard, and snippet-catalog fixtures
+docs/
+  cli-usage.md       Complete command and context-key reference
+  configuration.md   Environment configuration
+  development-guide.md
+                     Development and testing conventions
+```
 
-## Tech Stack
+## Testing
 
-- Language: Rust
+Unit tests are colocated in `#[cfg(test)]` modules under `src/`; they exercise owner logic through in-memory implementations compiled only for unit-test builds. Integration tests under `tests/` exercise the built CLI or the intentionally public path-resolution API with temporary directories, real filesystem adapters, and `MX_CLIPBOARD_FILE`.
 
-## Key Commands
+Process-global environment mutations use `EnvVarGuard` and `#[serial]`. `tests/harness/` owns shared integration fixtures. The executable task surface is in `justfile`: `just fix` runs formatters, `just check` verifies formatting and Clippy with warnings denied, `just test` runs all targets and features, and `just coverage` enforces the coverage threshold.
 
-- Run Application: Detailed CLI usage and available commands are authoritatively documented in the `README.md`. At a high level, `mx` provides commands to list, copy, and manage snippets, as well as commands (`mx touch`, `mx cat`) to manage and view context files in project directories.
-- Linting & Testing: The project relies on standard cargo workflows (`cargo fmt`, `cargo clippy`, `cargo test`). Refer to `justfile` for typical task execution details.
+## Core Concepts
 
-## Testing Strategy
+### Snippet Catalog and Resolution
 
-The project has a comprehensive testing strategy:
-- Framework: Uses Rust's built-in testing framework.
-- Location:
-    - Unit tests are located alongside the source code in the `src/` directory.
-    - Integration tests are in the `tests/` directory, covering both the CLI and the library's public API.
-- CI: A GitHub Actions workflow (`run-tests.yml`) automatically runs all tests on Ubuntu for every pull request and push to the main branch.
-- Test Support: In-memory stubs are owner-local and exposed directly through their domain modules (`src/snippets/mod.rs`, `src/context_files/mod.rs`, `src/clipboard/mod.rs`, and `src/project_fs/mod.rs`) for tests.
+`FilesystemSnippetCatalog` recursively enumerates `.md` files below `MX_COMMANDS_ROOT` or the default commands directory. A `SnippetEntry` has a basename key, an extension-free relative path, and its backing catalog path. `SnippetCatalog::resolve_snippet()` normalizes supported query forms, prefers an exact relative-path match, then accepts a unique basename match; ambiguity and absence are explicit errors.
+
+`copy` reads through the catalog contract, strips a complete `---`-fenced front matter block, expands `{{relative/path}}` placeholders from the current working directory, and writes the result through `Clipboard`. Invalid or unreadable placeholders become visible markers in the copied text. `list` treats `title` and `description` front matter as optional, emits every catalog entry, and returns a failure if any entry has unreadable or invalid metadata.
+
+### Context Files
+
+`resolve_validated_context_path()` is the shared key-resolution boundary for `touch`, `cat`, and targeted `clean`. `alias_registry.rs` owns fixed aliases; `pd-` adds the `pending/` prefix, `tkN` maps to `tasks/tasksN.md`, and unmatched keys are relative paths with `.md` added when they have no extension.
+
+`LocalContextFileStore` joins resolved paths under `.mx/` in the current working directory. `touch` reads the clipboard only when a write will occur, preserves an existing file unless `--force` is present, creates parent directories, and seeds `.mx/.gitignore` with `*` on the first write. Root `clean` removes `.mx/` contents while preserving `.gitignore`; targeted `clean` removes one resolved file and empty parent directories.
+
+### Path Safety
+
+`SafePath` is the lexical path-validation type shared by snippet queries, context keys, and placeholders. It accepts only non-empty relative `Normal` components and rejects absolute paths, `.`/`..`, repeated separators, and invalid UTF-8. It does not canonicalize paths or establish filesystem-level containment through symlinks; it represents validated path syntax, not a symlink-containment guarantee.
+
+### Clipboard Selection
+
+`clipboard_from_env()` selects `MX_CLIPBOARD_FILE` first. Otherwise, `SystemClipboard` accepts the paired `MX_COPY_CMD` and `MX_PASTE_CMD`, then the shared `MX_CLIPBOARD_CMD`, and finally platform defaults (`pbcopy`/`pbpaste` on macOS or detected `wl-copy`/`wl-paste` or `xclip` on Linux). Command overrides are whitespace-split program-and-argument lists, not shell command lines.
+
+### CLI and Error Boundary
+
+`src/cli/mod.rs` is the command and alias registry. CLI modules construct filesystem and clipboard adapters, invoke `src/app/`, and render outcomes. Every `AppError` is printed to stderr as `Error: ...` and exits with status 1; the no-subcommand path prints help successfully.
+
+### Key Contracts
+
+- `SnippetCatalog` owns enumeration, reads, and deterministic resolution.
+- `ContextFileStore` owns context existence, writes, reads, and removal.
+- `Clipboard` owns copy and paste operations.
+- `WorkspaceFileReader` owns placeholder file reads relative to a workspace root.
+- `SafePath` carries lexically validated relative paths across owner boundaries.
+
+## Documentation Responsibilities
+
+- `AGENTS.md` is the source map, cross-cutting invariants, and documentation index.
+- `README.md` is the project overview, storage model, architecture summary, and documentation entry point.
+- `docs/cli-usage.md` is the complete command, alias, context-key, and placeholder reference.
+- `docs/configuration.md` is the environment-variable and clipboard-command reference.
+- `docs/development-guide.md` is the local development and test-layer guide.
+- `CONTRIBUTING.md` is the coding standard and procedural verification guide.
+- `justfile` is the authoritative executable development task surface.
