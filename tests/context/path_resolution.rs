@@ -1,4 +1,4 @@
-use mx::context_files::resolve_validated_context_path;
+use tmpc::context_files::resolve_validated_context_path;
 
 #[test]
 fn resolves_alias_dynamic_and_pending_paths() {

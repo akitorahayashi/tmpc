@@ -20,7 +20,7 @@ fn touch_creates_context_files() {
 #[test]
 fn touch_force_overwrites() {
     let ctx = TestContext::new();
-    let tasks_md = ctx.work_dir().join(".mx/tasks.md");
+    let tasks_md = ctx.work_dir().join(".tmp/tasks.md");
     fs::create_dir_all(tasks_md.parent().unwrap()).unwrap();
     fs::write(&tasks_md, "original content").unwrap();
 
@@ -42,13 +42,13 @@ fn touch_force_overwrites() {
 fn touch_paste_failure_leaves_no_file_and_retry_succeeds() {
     let ctx = TestContext::new();
     // A clipboard whose paste command cannot run, so `touch` fails while pasting.
-    ctx.set_env("MX_COPY_CMD", "mx_missing_clipboard_cmd_9z7q");
-    ctx.set_env("MX_PASTE_CMD", "mx_missing_clipboard_cmd_9z7q");
+    ctx.set_env("TMPC_COPY_CMD", "tc_missing_clipboard_cmd_9z7q");
+    ctx.set_env("TMPC_PASTE_CMD", "tc_missing_clipboard_cmd_9z7q");
 
     ctx.cli().args(["touch", "tk"]).assert().failure();
-    assert!(!ctx.work_dir().join(".mx/tasks.md").exists());
+    assert!(!ctx.work_dir().join(".tmp/tasks.md").exists());
 
-    // A working clipboard takes precedence (MX_CLIPBOARD_FILE is resolved first),
+    // A working clipboard takes precedence (TMPC_CLIPBOARD_FILE is resolved first),
     // and the retry creates the file rather than reporting it as already existing.
     ctx.setup_clipboard("recovered content");
     ctx.cli()

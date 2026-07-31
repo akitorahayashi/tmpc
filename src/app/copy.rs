@@ -69,12 +69,12 @@ fn render_placeholder(raw_token: &str, workspace_files: &dyn WorkspaceFileReader
 
     let safe_path = match SafePath::try_from_path(Path::new(trimmed)) {
         Ok(path) => path,
-        Err(err) => return format!("[mx error: {}]", err),
+        Err(err) => return format!("[tc error: {}]", err),
     };
 
     match workspace_files.read_workspace_file(&safe_path) {
         Ok(contents) => contents,
-        Err(err) => format!("[mx missing: {trimmed} ({})]", err.kind()),
+        Err(err) => format!("[tc missing: {trimmed} ({})]", err.kind()),
     }
 }
 
@@ -99,10 +99,10 @@ mod tests {
 
     #[test]
     fn execute_copies_snippet_with_placeholder_expansion() {
-        let (catalog, snippet_path) = build_catalog_with_snippet("header {{.mx/info.md}}");
+        let (catalog, snippet_path) = build_catalog_with_snippet("header {{.tmp/info.md}}");
         let clipboard = InMemoryClipboard::default();
         let workspace_files = InMemoryWorkspaceFileReader::default();
-        workspace_files.set_file(".mx/info.md", "expanded");
+        workspace_files.set_file(".tmp/info.md", "expanded");
 
         let outcome = execute("wc", &catalog, &clipboard, &workspace_files)
             .expect("copy command should succeed");
@@ -132,18 +132,18 @@ mod tests {
 
         execute("wc", &catalog, &clipboard, &workspace_files)
             .expect("copy command should succeed with placeholder marker");
-        assert!(clipboard.contents().contains("[mx error:"));
+        assert!(clipboard.contents().contains("[tc error:"));
     }
 
     #[test]
     fn execute_keeps_unclosed_placeholder_literal() {
-        let (catalog, _) = build_catalog_with_snippet("prefix {{.mx/info.md");
+        let (catalog, _) = build_catalog_with_snippet("prefix {{.tmp/info.md");
         let clipboard = InMemoryClipboard::default();
         let workspace_files = InMemoryWorkspaceFileReader::default();
-        workspace_files.set_file(".mx/info.md", "expanded");
+        workspace_files.set_file(".tmp/info.md", "expanded");
 
         execute("wc", &catalog, &clipboard, &workspace_files).expect("copy command should succeed");
-        assert_eq!(clipboard.contents(), "prefix {{.mx/info.md");
+        assert_eq!(clipboard.contents(), "prefix {{.tmp/info.md");
     }
 
     #[test]
@@ -158,10 +158,11 @@ mod tests {
 
     #[test]
     fn execute_strips_frontmatter_then_expands_placeholders() {
-        let (catalog, _) = build_catalog_with_snippet("---\ntitle: T\n---\nheader {{.mx/info.md}}");
+        let (catalog, _) =
+            build_catalog_with_snippet("---\ntitle: T\n---\nheader {{.tmp/info.md}}");
         let clipboard = InMemoryClipboard::default();
         let workspace_files = InMemoryWorkspaceFileReader::default();
-        workspace_files.set_file(".mx/info.md", "injected");
+        workspace_files.set_file(".tmp/info.md", "injected");
 
         execute("wc", &catalog, &clipboard, &workspace_files).expect("copy should succeed");
         assert_eq!(clipboard.contents(), "header injected");

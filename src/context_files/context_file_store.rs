@@ -18,7 +18,7 @@ pub trait ContextFileStore {
 
     /// Writes `contents` to the context file. When `force` is false and the file
     /// already exists, nothing is written and the returned outcome reports
-    /// `existed = true, overwritten = false`. The file (and the `.mx` directory
+    /// `existed = true, overwritten = false`. The file (and the `.tmp` directory
     /// and its `.gitignore`) are created only on the write path, so a caller that
     /// never reaches this method leaves no artifact behind.
     fn write_context_file(

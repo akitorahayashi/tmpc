@@ -32,7 +32,7 @@ impl TestContext {
     }
 
     pub fn commands_root(&self) -> PathBuf {
-        self.home().join(".config").join("mx").join("commands")
+        self.home().join(".config").join("tmpc").join("commands")
     }
 
     pub fn cli(&self) -> Command {
@@ -40,7 +40,7 @@ impl TestContext {
     }
 
     pub fn cli_in<P: AsRef<Path>>(&self, dir: P) -> Command {
-        let mut cmd = Command::cargo_bin("mx").expect("Failed to locate mx binary");
+        let mut cmd = Command::cargo_bin("tc").expect("Failed to locate tc binary");
         cmd.current_dir(dir.as_ref()).env("HOME", self.home());
 
         for (key, value) in self.env_vars.borrow().iter() {
@@ -61,7 +61,7 @@ impl TestContext {
 
     pub fn clipboard_file(&self, name: &str) -> PathBuf {
         let file = self.work_dir().join(name);
-        self.set_env("MX_CLIPBOARD_FILE", file.to_string_lossy());
+        self.set_env("TMPC_CLIPBOARD_FILE", file.to_string_lossy());
         file
     }
 

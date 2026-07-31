@@ -64,7 +64,7 @@ mod tests {
             execute(Some("tk".to_string()), &store).expect("targeted clean should succeed");
         match outcome {
             CleanOutcome::RemovedFile(path) => {
-                assert!(path.to_string_lossy().contains(".mx/tasks.md"));
+                assert!(path.to_string_lossy().contains(".tmp/tasks.md"));
             }
             other => panic!("expected RemovedFile, got {other:?}"),
         }

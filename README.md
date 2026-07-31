@@ -1,26 +1,26 @@
-# mx
+# tmpc
 
-`mx` is a Rust CLI that unifies two daily workflows:
+`tc` is a Rust CLI that unifies two daily workflows:
 
-1. Snippet copy: type `mx copy <snippet>` (alias `mx c`) to stream any markdown snippet under
-   `~/.config/mx/commands/` into your clipboard.
-2. Context orchestration: type `mx touch <key>` (alias `mx t`) to create context files in your project with clipboard content, and `mx cat <key>` (alias `mx ct`) to view their contents.
+1. Snippet copy: type `tc copy <snippet>` (alias `tc c`) to stream any markdown snippet under
+   `~/.config/tmpc/commands/` into your clipboard.
+2. Context orchestration: type `tc touch <key>` (alias `tc t`) to create context files in your project with clipboard content, and `tc cat <key>` (alias `tc ct`) to view their contents.
 
-`mx` runs on macOS and Linux.
+`tc` runs on macOS and Linux.
 
 ## Storage layout
 
 ```text
-~/.config/mx/
+~/.config/tmpc/
   commands/
     w/wc.md
     sdd/sdd-0-rq.md
     ... (any nested directory structure)
 ```
 
-- Snippet lookup scans `commands/` recursively for `.md` files. Both `mx c wc` and `mx c w/wc` resolve to
+- Snippet lookup scans `commands/` recursively for `.md` files. Both `tc c wc` and `tc c w/wc` resolve to
   `commands/w/wc.md`.
-- `mx which` (alias: `mx wh`) prints the absolute commands root path. `mx which <snippet>` prints the absolute path for the resolved snippet file.
+- `tc which` (alias: `tc wh`) prints the absolute commands root path. `tc which <snippet>` prints the absolute path for the resolved snippet file.
 
 ## Architecture
 
@@ -37,5 +37,5 @@ The crate is organized by explicit ownership boundaries:
 ## Documentation
 
 - [CLI usage](docs/cli-usage.md): Learn how to use the CLI, manage context aliases, and work with dynamic paths.
-- [Configuration](docs/configuration.md): Environment variables and other ways to configure `mx`.
+- [Configuration](docs/configuration.md): Environment variables and other ways to configure `tc`.
 - [Development guide](docs/development-guide.md): Instructions for setting up the development environment, running tests, and contributing.

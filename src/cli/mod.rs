@@ -9,9 +9,9 @@ use crate::error::AppError;
 use clap::{CommandFactory, Parser, Subcommand};
 
 #[derive(Parser)]
-#[command(name = "mx")]
+#[command(name = "tc")]
 #[command(version)]
-#[command(about = "Unified CLI for mx snippets")]
+#[command(about = "Unified CLI for tmpc snippets")]
 struct Cli {
     #[command(subcommand)]
     command: Option<Commands>,

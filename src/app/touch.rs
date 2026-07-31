@@ -67,7 +67,7 @@ mod tests {
         assert_eq!(outcome.key, "tk");
         assert!(!outcome.existed);
         assert!(!outcome.overwritten);
-        assert!(outcome.path.ends_with(".mx/tasks.md"));
+        assert!(outcome.path.ends_with(".tmp/tasks.md"));
 
         let content =
             store.read_context_contents(&resolve_validated_context_path("tk").unwrap()).unwrap();

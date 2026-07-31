@@ -1,4 +1,4 @@
-use crate::context_files::{ContextFileStore, ContextWriteOutcome};
+use crate::context_files::{ContextFileStore, ContextWriteOutcome, STORE_DIR};
 use crate::error::AppError;
 use crate::project_fs::SafePath;
 use std::cell::RefCell;
@@ -12,7 +12,7 @@ pub struct InMemoryContextStore {
 
 impl ContextFileStore for InMemoryContextStore {
     fn context_file_exists(&self, relative_path: &SafePath) -> Result<bool, AppError> {
-        let path = PathBuf::from(".mx").join(relative_path);
+        let path = PathBuf::from(STORE_DIR).join(relative_path);
         Ok(self.files.borrow().contains_key(&path))
     }
 
@@ -22,7 +22,7 @@ impl ContextFileStore for InMemoryContextStore {
         contents: &str,
         force: bool,
     ) -> Result<ContextWriteOutcome, AppError> {
-        let path = PathBuf::from(".mx").join(relative_path);
+        let path = PathBuf::from(STORE_DIR).join(relative_path);
         let existed = self.files.borrow().contains_key(&path);
 
         if existed && !force {
@@ -34,7 +34,7 @@ impl ContextFileStore for InMemoryContextStore {
     }
 
     fn read_context_contents(&self, relative_path: &SafePath) -> Result<String, AppError> {
-        let path = PathBuf::from(".mx").join(relative_path);
+        let path = PathBuf::from(STORE_DIR).join(relative_path);
         self.files.borrow().get(&path).cloned().ok_or_else(|| {
             AppError::NotFound(crate::error::NotFoundError::ContextFile(format!(
                 "Context file not found: {}",
@@ -50,7 +50,7 @@ impl ContextFileStore for InMemoryContextStore {
     }
 
     fn remove_context_file(&self, relative_path: &SafePath) -> Result<PathBuf, AppError> {
-        let path = PathBuf::from(".mx").join(relative_path);
+        let path = PathBuf::from(STORE_DIR).join(relative_path);
         if self.files.borrow_mut().remove(&path).is_some() {
             return Ok(path);
         }

@@ -13,13 +13,13 @@ pub struct FilesystemSnippetCatalog {
 
 impl FilesystemSnippetCatalog {
     pub fn from_env() -> Result<Self, AppError> {
-        if let Ok(custom) = env::var("MX_COMMANDS_ROOT") {
+        if let Ok(custom) = env::var("TMPC_COMMANDS_ROOT") {
             return Ok(Self { commands_root: PathBuf::from(custom) });
         }
 
         let home = env::var("HOME")
             .map_err(|_| AppError::ConfigError(ConfigError::MissingEnvVar("HOME".to_string())))?;
-        let commands_root = PathBuf::from(home).join(".config").join("mx").join("commands");
+        let commands_root = PathBuf::from(home).join(".config").join("tmpc").join("commands");
         Ok(Self { commands_root })
     }
 
@@ -135,7 +135,7 @@ mod tests {
         fs::create_dir_all(commands_dir.join("w")).unwrap();
         fs::write(commands_dir.join("w/wc.md"), "content").unwrap();
 
-        let _env_guard = EnvVarGuard::set("MX_COMMANDS_ROOT", &commands_dir);
+        let _env_guard = EnvVarGuard::set("TMPC_COMMANDS_ROOT", &commands_dir);
         let result = FilesystemSnippetCatalog::from_env().unwrap().resolve_snippet("wc").unwrap();
 
         assert_eq!(result.relative_path, "w/wc");

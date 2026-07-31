@@ -44,29 +44,34 @@ impl SystemClipboard {
     }
 
     fn detect_for_os(os: &str) -> Result<Self, AppError> {
-        let copy_var = env::var("MX_COPY_CMD");
-        let paste_var = env::var("MX_PASTE_CMD");
+        let copy_var = env::var("TMPC_COPY_CMD");
+        let paste_var = env::var("TMPC_PASTE_CMD");
 
         if let (Ok(copy_str), Ok(paste_str)) = (copy_var.as_ref(), paste_var.as_ref()) {
             let copy_command = ClipboardCommand::from_string(copy_str).ok_or_else(|| {
-                AppError::ClipboardError(ClipboardError::CommandMissing("MX_COPY_CMD".to_string()))
+                AppError::ClipboardError(ClipboardError::CommandMissing(
+                    "TMPC_COPY_CMD".to_string(),
+                ))
             })?;
             let paste_command = ClipboardCommand::from_string(paste_str).ok_or_else(|| {
-                AppError::ClipboardError(ClipboardError::CommandMissing("MX_PASTE_CMD".to_string()))
+                AppError::ClipboardError(ClipboardError::CommandMissing(
+                    "TMPC_PASTE_CMD".to_string(),
+                ))
             })?;
             return Ok(Self { copy_command, paste_command });
         }
 
         if copy_var.is_ok() || paste_var.is_ok() {
             return Err(AppError::ConfigError(ConfigError::Other(
-                "Both MX_COPY_CMD and MX_PASTE_CMD must be set if either is provided".to_string(),
+                "Both TMPC_COPY_CMD and TMPC_PASTE_CMD must be set if either is provided"
+                    .to_string(),
             )));
         }
 
-        if let Ok(custom) = env::var("MX_CLIPBOARD_CMD") {
+        if let Ok(custom) = env::var("TMPC_CLIPBOARD_CMD") {
             let command = ClipboardCommand::from_string(&custom).ok_or_else(|| {
                 AppError::ClipboardError(ClipboardError::CommandMissing(
-                    "MX_CLIPBOARD_CMD".to_string(),
+                    "TMPC_CLIPBOARD_CMD".to_string(),
                 ))
             })?;
             return Ok(Self { copy_command: command.clone(), paste_command: command });
@@ -104,7 +109,7 @@ impl SystemClipboard {
         }
 
         Err(AppError::ClipboardError(ClipboardError::UnsupportedPlatform(
-            "No supported clipboard command found. Install wl-copy or xclip, or set MX_CLIPBOARD_FILE.".to_string()
+            "No supported clipboard command found. Install wl-copy or xclip, or set TMPC_CLIPBOARD_FILE.".to_string()
         )))
     }
 
@@ -201,8 +206,8 @@ mod tests {
     #[test]
     #[serial]
     fn detect_uses_copy_and_paste_cmd_env_vars() {
-        let _copy_lock = EnvVarGuard::set("MX_COPY_CMD", "mycopy --arg");
-        let _paste_lock = EnvVarGuard::set("MX_PASTE_CMD", "mypaste");
+        let _copy_lock = EnvVarGuard::set("TMPC_COPY_CMD", "mycopy --arg");
+        let _paste_lock = EnvVarGuard::set("TMPC_PASTE_CMD", "mypaste");
 
         let clip = SystemClipboard::detect_for_os("macos").unwrap();
 
@@ -215,37 +220,37 @@ mod tests {
     #[test]
     #[serial]
     fn detect_returns_error_if_only_copy_cmd_is_set() {
-        let _copy_lock = EnvVarGuard::set("MX_COPY_CMD", "mycopy");
-        let _paste_lock = EnvVarGuard::remove("MX_PASTE_CMD");
+        let _copy_lock = EnvVarGuard::set("TMPC_COPY_CMD", "mycopy");
+        let _paste_lock = EnvVarGuard::remove("TMPC_PASTE_CMD");
 
         let result = SystemClipboard::detect_for_os("macos");
         assert!(result.is_err());
         assert!(result
             .unwrap_err()
             .to_string()
-            .contains("Both MX_COPY_CMD and MX_PASTE_CMD must be set"));
+            .contains("Both TMPC_COPY_CMD and TMPC_PASTE_CMD must be set"));
     }
 
     #[test]
     #[serial]
     fn detect_returns_error_if_only_paste_cmd_is_set() {
-        let _copy_lock = EnvVarGuard::remove("MX_COPY_CMD");
-        let _paste_lock = EnvVarGuard::set("MX_PASTE_CMD", "mypaste");
+        let _copy_lock = EnvVarGuard::remove("TMPC_COPY_CMD");
+        let _paste_lock = EnvVarGuard::set("TMPC_PASTE_CMD", "mypaste");
 
         let result = SystemClipboard::detect_for_os("macos");
         assert!(result.is_err());
         assert!(result
             .unwrap_err()
             .to_string()
-            .contains("Both MX_COPY_CMD and MX_PASTE_CMD must be set"));
+            .contains("Both TMPC_COPY_CMD and TMPC_PASTE_CMD must be set"));
     }
 
     #[test]
     #[serial]
     fn detect_uses_clipboard_cmd_env_var() {
-        let _copy_lock = EnvVarGuard::remove("MX_COPY_CMD");
-        let _paste_lock = EnvVarGuard::remove("MX_PASTE_CMD");
-        let _clip_lock = EnvVarGuard::set("MX_CLIPBOARD_CMD", "myclip --shared");
+        let _copy_lock = EnvVarGuard::remove("TMPC_COPY_CMD");
+        let _paste_lock = EnvVarGuard::remove("TMPC_PASTE_CMD");
+        let _clip_lock = EnvVarGuard::set("TMPC_CLIPBOARD_CMD", "myclip --shared");
 
         let clip = SystemClipboard::detect_for_os("macos").unwrap();
 
@@ -258,9 +263,9 @@ mod tests {
     #[test]
     #[serial]
     fn detect_macos_defaults() {
-        let _copy_lock = EnvVarGuard::remove("MX_COPY_CMD");
-        let _paste_lock = EnvVarGuard::remove("MX_PASTE_CMD");
-        let _clip_lock = EnvVarGuard::remove("MX_CLIPBOARD_CMD");
+        let _copy_lock = EnvVarGuard::remove("TMPC_COPY_CMD");
+        let _paste_lock = EnvVarGuard::remove("TMPC_PASTE_CMD");
+        let _clip_lock = EnvVarGuard::remove("TMPC_CLIPBOARD_CMD");
 
         let clip = SystemClipboard::detect_for_os("macos").unwrap();
         assert_eq!(clip.copy_command.program, "pbcopy");
@@ -270,9 +275,9 @@ mod tests {
     #[test]
     #[serial]
     fn detect_unsupported_os() {
-        let _copy_lock = EnvVarGuard::remove("MX_COPY_CMD");
-        let _paste_lock = EnvVarGuard::remove("MX_PASTE_CMD");
-        let _clip_lock = EnvVarGuard::remove("MX_CLIPBOARD_CMD");
+        let _copy_lock = EnvVarGuard::remove("TMPC_COPY_CMD");
+        let _paste_lock = EnvVarGuard::remove("TMPC_PASTE_CMD");
+        let _clip_lock = EnvVarGuard::remove("TMPC_CLIPBOARD_CMD");
 
         let result = SystemClipboard::detect_for_os("templeos");
         assert!(matches!(
@@ -291,8 +296,8 @@ mod tests {
     fn copy_succeeds_when_command_succeeds() {
         // We use a command that reads from stdin to avoid BrokenPipe errors.
         let cmd = "cat";
-        let _copy_lock = EnvVarGuard::set("MX_COPY_CMD", cmd);
-        let _paste_lock = EnvVarGuard::set("MX_PASTE_CMD", cmd);
+        let _copy_lock = EnvVarGuard::set("TMPC_COPY_CMD", cmd);
+        let _paste_lock = EnvVarGuard::set("TMPC_PASTE_CMD", cmd);
 
         let clip = SystemClipboard::detect_for_os("macos").unwrap();
         let result = clip.copy("test content");
@@ -304,8 +309,8 @@ mod tests {
     #[serial]
     fn copy_returns_error_when_command_fails() {
         // 'cargo nonexistent-subcommand-12345' will exit with non-zero
-        let _copy_lock = EnvVarGuard::set("MX_COPY_CMD", "cargo nonexistent-subcommand-12345");
-        let _paste_lock = EnvVarGuard::set("MX_PASTE_CMD", "cargo nonexistent-subcommand-12345");
+        let _copy_lock = EnvVarGuard::set("TMPC_COPY_CMD", "cargo nonexistent-subcommand-12345");
+        let _paste_lock = EnvVarGuard::set("TMPC_PASTE_CMD", "cargo nonexistent-subcommand-12345");
 
         let clip = SystemClipboard::detect_for_os("macos").unwrap();
         let result = clip.copy("test content");
@@ -316,9 +321,9 @@ mod tests {
     #[test]
     #[serial]
     fn copy_returns_error_when_program_not_found() {
-        let _copy_lock = EnvVarGuard::set("MX_COPY_CMD", "nonexistent_command_12345");
+        let _copy_lock = EnvVarGuard::set("TMPC_COPY_CMD", "nonexistent_command_12345");
         let cmd = "cat";
-        let _paste_lock = EnvVarGuard::set("MX_PASTE_CMD", cmd);
+        let _paste_lock = EnvVarGuard::set("TMPC_PASTE_CMD", cmd);
 
         let clip = SystemClipboard::detect_for_os("macos").unwrap();
         let result = clip.copy("test content");
@@ -331,8 +336,8 @@ mod tests {
     #[serial]
     fn paste_succeeds_and_returns_output() {
         let cmd = "cat";
-        let _copy_lock = EnvVarGuard::set("MX_COPY_CMD", cmd);
-        let _paste_lock = EnvVarGuard::set("MX_PASTE_CMD", "echo test-output");
+        let _copy_lock = EnvVarGuard::set("TMPC_COPY_CMD", cmd);
+        let _paste_lock = EnvVarGuard::set("TMPC_PASTE_CMD", "echo test-output");
 
         let clip = SystemClipboard::detect_for_os("macos").unwrap();
         let result = clip.paste();
@@ -345,8 +350,8 @@ mod tests {
     #[test]
     #[serial]
     fn paste_returns_error_when_command_fails() {
-        let _copy_lock = EnvVarGuard::set("MX_COPY_CMD", "cargo nonexistent-subcommand-12345");
-        let _paste_lock = EnvVarGuard::set("MX_PASTE_CMD", "cargo nonexistent-subcommand-12345");
+        let _copy_lock = EnvVarGuard::set("TMPC_COPY_CMD", "cargo nonexistent-subcommand-12345");
+        let _paste_lock = EnvVarGuard::set("TMPC_PASTE_CMD", "cargo nonexistent-subcommand-12345");
 
         let clip = SystemClipboard::detect_for_os("macos").unwrap();
         let result = clip.paste();
@@ -358,8 +363,8 @@ mod tests {
     #[serial]
     fn paste_returns_error_when_program_not_found() {
         let cmd = "cat";
-        let _copy_lock = EnvVarGuard::set("MX_COPY_CMD", cmd);
-        let _paste_lock = EnvVarGuard::set("MX_PASTE_CMD", "nonexistent_command_12345");
+        let _copy_lock = EnvVarGuard::set("TMPC_COPY_CMD", cmd);
+        let _paste_lock = EnvVarGuard::set("TMPC_PASTE_CMD", "nonexistent_command_12345");
 
         let clip = SystemClipboard::detect_for_os("macos").unwrap();
         let result = clip.paste();

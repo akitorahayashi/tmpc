@@ -8,8 +8,8 @@ pub(crate) fn run(key: Option<String>) -> Result<(), AppError> {
     let workspace_root = current_workspace_root()?;
     let store = LocalContextFileStore::new(workspace_root);
     let message = match app::clean_context(key, &store)? {
-        CleanOutcome::ClearedRoot => "Cleared .mx directory contents".to_string(),
-        CleanOutcome::RootMissing => ".mx directory not found".to_string(),
+        CleanOutcome::ClearedRoot => "Cleared .tmp directory contents".to_string(),
+        CleanOutcome::RootMissing => ".tmp directory not found".to_string(),
         CleanOutcome::RemovedFile(path) => format!("Removed {}", path.display()),
     };
     println!("✅ {message}");
