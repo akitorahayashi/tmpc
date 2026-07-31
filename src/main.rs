@@ -1,3 +1,3 @@
 fn main() {
-    mx::cli();
+    tmpc::cli();
 }

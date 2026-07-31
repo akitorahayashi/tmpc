@@ -6,9 +6,9 @@ use tempfile::tempdir;
 #[test]
 fn cat_rejects_path_traversal() {
     let temp = tempdir().unwrap();
-    fs::create_dir_all(temp.path().join(".mx")).unwrap();
+    fs::create_dir_all(temp.path().join(".tmp")).unwrap();
 
-    Command::cargo_bin("mx")
+    Command::cargo_bin("tc")
         .unwrap()
         .current_dir(&temp)
         .arg("cat")
@@ -21,16 +21,16 @@ fn cat_rejects_path_traversal() {
 #[test]
 fn copy_rejects_path_traversal() {
     let home = tempdir().unwrap();
-    fs::create_dir_all(home.path().join(".config/mx/commands")).unwrap();
+    fs::create_dir_all(home.path().join(".config/tmpc/commands")).unwrap();
     let work = tempdir().unwrap();
     let clipboard = work.path().join("clipboard.txt");
     fs::write(&clipboard, "content").unwrap();
 
-    Command::cargo_bin("mx")
+    Command::cargo_bin("tc")
         .unwrap()
         .current_dir(&work)
         .env("HOME", home.path())
-        .env("MX_CLIPBOARD_FILE", &clipboard)
+        .env("TMPC_CLIPBOARD_FILE", &clipboard)
         .arg("copy")
         .arg("../etc/passwd")
         .assert()
@@ -50,10 +50,10 @@ fn touch_rejects_path_traversal() {
     let clipboard = temp.path().join("clipboard.txt");
     fs::write(&clipboard, "content").unwrap();
 
-    Command::cargo_bin("mx")
+    Command::cargo_bin("tc")
         .unwrap()
         .current_dir(&temp)
-        .env("MX_CLIPBOARD_FILE", &clipboard)
+        .env("TMPC_CLIPBOARD_FILE", &clipboard)
         .arg("touch")
         .arg(&payload)
         .assert()

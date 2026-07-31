@@ -16,7 +16,7 @@ pub use file_clipboard::FileClipboard;
 pub use system_clipboard::SystemClipboard;
 
 pub fn clipboard_from_env() -> Result<Box<dyn Clipboard>, AppError> {
-    if let Ok(path) = env::var("MX_CLIPBOARD_FILE") {
+    if let Ok(path) = env::var("TMPC_CLIPBOARD_FILE") {
         return Ok(Box::new(FileClipboard::new(PathBuf::from(path))?));
     }
 

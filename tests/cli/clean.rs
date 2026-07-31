@@ -12,7 +12,7 @@ fn clean_full_directory() {
         .arg("clean")
         .assert()
         .success()
-        .stdout(predicate::eq("✅ Cleared .mx directory contents\n"));
+        .stdout(predicate::eq("✅ Cleared .tmp directory contents\n"));
 
     ctx.cli()
         .arg("cat")

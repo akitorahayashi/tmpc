@@ -1,7 +1,11 @@
 [package]
-name = "mx"
-version = "4.0.1"
+name = "tmpc"
+version = "5.0.0"
 edition = "2021"
+
+[[bin]]
+name = "tc"
+path = "src/main.rs"
 
 [dependencies]
 clap = { version = "4.5", features = ["derive"] }

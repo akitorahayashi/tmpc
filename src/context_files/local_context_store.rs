@@ -1,4 +1,4 @@
-use crate::context_files::{ContextFileStore, ContextWriteOutcome};
+use crate::context_files::{ContextFileStore, ContextWriteOutcome, STORE_DIR};
 use crate::error::{AppError, NotFoundError};
 use crate::project_fs::SafePath;
 use std::ffi::OsStr;
@@ -19,14 +19,14 @@ impl LocalContextFileStore {
         Self { workspace_root }
     }
 
-    fn mx_dir(&self) -> PathBuf {
-        self.workspace_root.join(".mx")
+    fn root(&self) -> PathBuf {
+        self.workspace_root.join(STORE_DIR)
     }
 }
 
 impl ContextFileStore for LocalContextFileStore {
     fn context_file_exists(&self, relative_path: &SafePath) -> Result<bool, AppError> {
-        Ok(self.mx_dir().join(relative_path).exists())
+        Ok(self.root().join(relative_path).exists())
     }
 
     fn write_context_file(
@@ -35,11 +35,11 @@ impl ContextFileStore for LocalContextFileStore {
         contents: &str,
         force: bool,
     ) -> Result<ContextWriteOutcome, AppError> {
-        let mx_dir = self.mx_dir();
-        // `relative_path` is a `SafePath`, so joining it under `.mx/` cannot escape
-        // the directory; the boundary is enforced by construction, not by a runtime
-        // `starts_with` check.
-        let target_path = mx_dir.join(relative_path);
+        let root = self.root();
+        // `relative_path` is a `SafePath`, so joining it under the store root cannot
+        // escape the directory; the boundary is enforced by construction, not by a
+        // runtime `starts_with` check.
+        let target_path = root.join(relative_path);
 
         // Skip early when the file exists and no overwrite was requested: no
         // directory or `.gitignore` seeding, no write.
@@ -51,10 +51,10 @@ impl ContextFileStore for LocalContextFileStore {
             });
         }
 
-        if !mx_dir.exists() {
-            fs::create_dir(&mx_dir)?;
+        if !root.exists() {
+            fs::create_dir(&root)?;
         }
-        let gitignore = mx_dir.join(GITIGNORE_FILE);
+        let gitignore = root.join(GITIGNORE_FILE);
         if !gitignore.exists() {
             let mut file = OpenOptions::new().write(true).create_new(true).open(&gitignore)?;
             writeln!(file, "*")?;
@@ -88,7 +88,7 @@ impl ContextFileStore for LocalContextFileStore {
     }
 
     fn read_context_contents(&self, relative_path: &SafePath) -> Result<String, AppError> {
-        let full_path = self.mx_dir().join(relative_path);
+        let full_path = self.root().join(relative_path);
 
         if !full_path.is_file() {
             if full_path.exists() {
@@ -113,9 +113,9 @@ impl ContextFileStore for LocalContextFileStore {
     }
 
     fn remove_context_root(&self) -> Result<bool, AppError> {
-        let mx_dir = self.mx_dir();
-        if mx_dir.exists() {
-            for entry in fs::read_dir(&mx_dir)? {
+        let root = self.root();
+        if root.exists() {
+            for entry in fs::read_dir(&root)? {
                 let entry = entry?;
                 if entry.file_name() == OsStr::new(GITIGNORE_FILE) {
                     continue;
@@ -137,15 +137,15 @@ impl ContextFileStore for LocalContextFileStore {
     }
 
     fn remove_context_file(&self, relative_path: &SafePath) -> Result<PathBuf, AppError> {
-        let mx_dir = self.mx_dir();
-        let target_path = mx_dir.join(relative_path);
+        let root = self.root();
+        let target_path = root.join(relative_path);
 
         if target_path.exists() {
             fs::remove_file(&target_path)?;
 
             if let Some(parent) = target_path.parent() {
                 for candidate in parent.ancestors() {
-                    if !candidate.starts_with(&mx_dir) || candidate == mx_dir {
+                    if !candidate.starts_with(&root) || candidate == root {
                         break;
                     }
                     if fs::remove_dir(candidate).is_err() {
@@ -184,7 +184,7 @@ mod tests {
         assert!(!outcome.existed);
         assert!(!outcome.overwritten);
         assert_eq!(fs::read_to_string(&outcome.path).unwrap(), "body");
-        let gitignore = workspace.path().join(".mx").join(".gitignore");
+        let gitignore = workspace.path().join(STORE_DIR).join(".gitignore");
         assert_eq!(fs::read_to_string(gitignore).unwrap(), "*\n");
     }
 
@@ -242,20 +242,20 @@ mod tests {
     fn remove_context_root_preserves_gitignore() {
         let workspace = tempdir().unwrap();
         let store = LocalContextFileStore::new(workspace.path().to_path_buf());
-        let mx_dir = workspace.path().join(".mx");
-        fs::create_dir_all(&mx_dir).unwrap();
-        fs::write(mx_dir.join(".gitignore"), "*").unwrap();
-        fs::write(mx_dir.join("tasks.md"), "task").unwrap();
-        let nested_dir = mx_dir.join("nested");
+        let store_root = workspace.path().join(STORE_DIR);
+        fs::create_dir_all(&store_root).unwrap();
+        fs::write(store_root.join(".gitignore"), "*").unwrap();
+        fs::write(store_root.join("tasks.md"), "task").unwrap();
+        let nested_dir = store_root.join("nested");
         fs::create_dir_all(&nested_dir).unwrap();
         fs::write(nested_dir.join("notes.md"), "note").unwrap();
 
         let removed = store.remove_context_root().unwrap();
 
         assert!(removed);
-        assert!(mx_dir.exists());
-        assert!(mx_dir.join(".gitignore").exists());
-        assert!(!mx_dir.join("tasks.md").exists());
-        assert!(!mx_dir.join("nested").exists());
+        assert!(store_root.exists());
+        assert!(store_root.join(".gitignore").exists());
+        assert!(!store_root.join("tasks.md").exists());
+        assert!(!store_root.join("nested").exists());
     }
 }
