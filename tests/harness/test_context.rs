@@ -40,7 +40,7 @@ impl TestContext {
     }
 
     pub fn cli_in<P: AsRef<Path>>(&self, dir: P) -> Command {
-        let mut cmd = Command::cargo_bin("tc").expect("Failed to locate tc binary");
+        let mut cmd = Command::cargo_bin("tp").expect("Failed to locate tp binary");
         cmd.current_dir(dir.as_ref()).env("HOME", self.home());
 
         for (key, value) in self.env_vars.borrow().iter() {

@@ -8,7 +8,7 @@ fn cat_rejects_path_traversal() {
     let temp = tempdir().unwrap();
     fs::create_dir_all(temp.path().join(".tmp")).unwrap();
 
-    Command::cargo_bin("tc")
+    Command::cargo_bin("tp")
         .unwrap()
         .current_dir(&temp)
         .arg("cat")
@@ -26,7 +26,7 @@ fn copy_rejects_path_traversal() {
     let clipboard = work.path().join("clipboard.txt");
     fs::write(&clipboard, "content").unwrap();
 
-    Command::cargo_bin("tc")
+    Command::cargo_bin("tp")
         .unwrap()
         .current_dir(&work)
         .env("HOME", home.path())
@@ -50,7 +50,7 @@ fn touch_rejects_path_traversal() {
     let clipboard = temp.path().join("clipboard.txt");
     fs::write(&clipboard, "content").unwrap();
 
-    Command::cargo_bin("tc")
+    Command::cargo_bin("tp")
         .unwrap()
         .current_dir(&temp)
         .env("TMPC_CLIPBOARD_FILE", &clipboard)

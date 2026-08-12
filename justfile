@@ -11,7 +11,7 @@ default: help
 help:
     @echo "Usage: just [recipe]"
     @echo ""
-    @echo "Development tasks for tc CLI:"
+    @echo "Development tasks for tp CLI:"
     @just --list | tail -n +2 | awk '{printf "  \033[36m%-20s\033[0m %s\n", $1, substr($0, index($0, $2))}'
 
 # ==============================================================================

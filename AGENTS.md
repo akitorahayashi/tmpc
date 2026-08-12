@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-`tc` is a Rust CLI for two workflows: resolving Markdown snippets from a recursive catalog and copying them to the clipboard, and managing clipboard-backed context files under `.tmp/`. The default snippet catalog is `~/.config/tmpc/commands/`; context files and snippet placeholders resolve from the process's current working directory. There is no upward project-root discovery.
+`tp` is a Rust CLI for two workflows: resolving Markdown snippets from a recursive catalog and copying them to the clipboard, and managing clipboard-backed context files under `.tmp/`. The default snippet catalog is `~/.config/tmpc/commands/`; context files and snippet placeholders resolve from the process's current working directory. There is no upward project-root discovery.
 
 The crate uses explicit ownership boundaries. `src/cli/` owns clap parsing, concrete adapter construction, terminal output, and process exit behavior. `src/app/` owns use-case orchestration over injected contracts. Concept owners (`src/snippets/`, `src/context_files/`, `src/clipboard/`, and `src/project_fs/`) own their contracts, models, and implementations. `src/error.rs` is the shared error boundary.
 
