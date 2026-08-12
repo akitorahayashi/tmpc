@@ -9,7 +9,7 @@ use crate::error::AppError;
 use clap::{CommandFactory, Parser, Subcommand};
 
 #[derive(Parser)]
-#[command(name = "tc")]
+#[command(name = "tp")]
 #[command(version)]
 #[command(about = "Unified CLI for tmpc snippets")]
 struct Cli {

@@ -1,12 +1,12 @@
 # tmpc
 
-`tc` is a Rust CLI that unifies two daily workflows:
+`tp` is a Rust CLI that unifies two daily workflows:
 
-1. Snippet copy: type `tc copy <snippet>` (alias `tc c`) to stream any markdown snippet under
+1. Snippet copy: type `tp copy <snippet>` (alias `tp c`) to stream any markdown snippet under
    `~/.config/tmpc/commands/` into your clipboard.
-2. Context orchestration: type `tc touch <key>` (alias `tc t`) to create context files in your project with clipboard content, and `tc cat <key>` (alias `tc ct`) to view their contents.
+2. Context orchestration: type `tp touch <key>` (alias `tp t`) to create context files in your project with clipboard content, and `tp cat <key>` (alias `tp ct`) to view their contents.
 
-`tc` runs on macOS and Linux.
+`tp` runs on macOS and Linux.
 
 ## Storage layout
 
@@ -18,9 +18,9 @@
     ... (any nested directory structure)
 ```
 
-- Snippet lookup scans `commands/` recursively for `.md` files. Both `tc c wc` and `tc c w/wc` resolve to
+- Snippet lookup scans `commands/` recursively for `.md` files. Both `tp c wc` and `tp c w/wc` resolve to
   `commands/w/wc.md`.
-- `tc which` (alias: `tc wh`) prints the absolute commands root path. `tc which <snippet>` prints the absolute path for the resolved snippet file.
+- `tp which` (alias: `tp wh`) prints the absolute commands root path. `tp which <snippet>` prints the absolute path for the resolved snippet file.
 
 ## Architecture
 
@@ -37,5 +37,5 @@ The crate is organized by explicit ownership boundaries:
 ## Documentation
 
 - [CLI usage](docs/cli-usage.md): Learn how to use the CLI, manage context aliases, and work with dynamic paths.
-- [Configuration](docs/configuration.md): Environment variables and other ways to configure `tc`.
+- [Configuration](docs/configuration.md): Environment variables and other ways to configure `tp`.
 - [Development guide](docs/development-guide.md): Instructions for setting up the development environment, running tests, and contributing.

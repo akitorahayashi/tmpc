@@ -69,12 +69,12 @@ fn render_placeholder(raw_token: &str, workspace_files: &dyn WorkspaceFileReader
 
     let safe_path = match SafePath::try_from_path(Path::new(trimmed)) {
         Ok(path) => path,
-        Err(err) => return format!("[tc error: {}]", err),
+        Err(err) => return format!("[tp error: {}]", err),
     };
 
     match workspace_files.read_workspace_file(&safe_path) {
         Ok(contents) => contents,
-        Err(err) => format!("[tc missing: {trimmed} ({})]", err.kind()),
+        Err(err) => format!("[tp missing: {trimmed} ({})]", err.kind()),
     }
 }
 
@@ -132,7 +132,7 @@ mod tests {
 
         execute("wc", &catalog, &clipboard, &workspace_files)
             .expect("copy command should succeed with placeholder marker");
-        assert!(clipboard.contents().contains("[tc error:"));
+        assert!(clipboard.contents().contains("[tp error:"));
     }
 
     #[test]
